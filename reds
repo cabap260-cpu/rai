@@ -1,2085 +1,6455 @@
--- kuri on the beat
-local v1, v4, v5, v6, v8, v10, v12, v19, v21, v23, v25, v26
-local v27, v31, v37, v41, v48, v49, v50, u38_v2, u38_v3, u38_v7, u38_v9, u38_v11
-local u38_v13, u38_v14, u38_v15, u38_v17, u38_v18, u38_v20, u38_v24, u38_v28, u38_v29, u38_v32, u38_v34, u38_v35
-local u38_v36, u38_v38, u38_v39, u38_v40, u38_v43, u38_v47, FastAttackHit, LocalPlayer, MouseModule
-repeat
-    wait()
-until game:IsLoaded() and game.Players.LocalPlayer
-if not getgenv().LoadScript then
-    getgenv().LoadScript = true
-    if not getgenv().Setting then
-        getgenv().Setting = {
-            Team = "Pirate",
-            ["Method Click"] = {
-                ["Click Gun"] = false,
-                ["Click Melee"] = true,
-                ["Click Sword"] = false,
-                ["Click Fruit"] = false,
-                LowHealth = 5000,
-                ["Delay Click"] = 0.3
-            },
-            ["Race V4"] = { Enable = true },
-            Webhook = { Enabled = false, ["Url Webhook"] = "" },
-            Misc = { AutoBuyRandomandStoreFruit = true, AutoBuySurprise = true },
-            SafeZone = { Enable = true, LowHealth = 4500, MaxHealth = 8000, ["Teleport Y"] = 2000 },
-            ["Method Use Skill"] = { ["Use Random"] = true, ["Use Number"] = false },
-            ["Use random skill if player target low health"] = { Enabled = true, ["Low Health"] = 4000 },
-            ["Use Portal Teleport"] = false,
-            ["Target Time"] = 20,
-            ["Aim Prediction"] = 0.5,
-            ["Select Region"] = {
-                Enabled = false,
-                Region = {
-                    Singapore = true,
-                    ["United States"] = false,
-                    Netherlands = false,
-                    Germany = false,
-                    India = false,
-                    Australia = false
-                }
-            },
-            ["Ignore Devil Fruit"] = { "Human-Human", "Portal-Portal" },
-            ["Dodge Skill Player"] = true,
-            ["Spam Dash"] = false,
-            ["Equip Weapon"] = {
-                Enabled = false,
-                Melee = { Enabled = false, ["Name Weapon"] = "" },
-                Sword = { Enabled = false, ["Name Weapon"] = "" },
-                Gun = { Enabled = false, ["Name Weapon"] = "" }
-            },
-            Weapons = {
-                Melee = {
-                    Enable = true,
-                    Skills = {
-                        Z = { Enable = true, HoldTime = 0.3, Number = 2 },
-                        X = { Enable = true, HoldTime = 0.3, Number = 3 },
-                        C = { Enable = true, HoldTime = 0.3, Number = 5 }
-                    }
-                },
-                ["Blox Fruit"] = {
-                    Enable = false,
-                    Skills = {
-                        Z = { Enable = true, HoldTime = 0.3, Number = 4 },
-                        X = { Enable = true, HoldTime = 0.3, Number = 6 },
-                        C = { Enable = true, HoldTime = 0.3, Number = 9 },
-                        V = { Enable = false, HoldTime = 0.3, Number = 0 },
-                        F = { Enable = true, HoldTime = 0.3, Number = 8 }
-                    }
-                },
-                Gun = {
-                    Enable = true,
-                    Skills = {
-                        Z = { Enable = true, HoldTime = 0.3, Number = 1 },
-                        X = { Enable = true, HoldTime = 0.3, Number = 7 }
-                    }
-                },
-                Sword = {
-                    Enable = false,
-                    Skills = {
-                        Z = { Enable = true, HoldTime = 1.5, Number = 0 },
-                        X = { Enable = true, HoldTime = 0.5, Number = 0 }
-                    }
-                }
-            }
-        }
+-- This file was protected using Luraph Obfuscator v14.9 [https://lura.ph/]
+
+local lib, tbl
+
+do -- =============== BOUNTY HUNT MODULE (add-on, keyless) ===============
+--[[=================================================================
+    BOUNTY HUNT MODULE  (keyless)  -  add-on cho Banana Hub
+    Muc tieu: auto san bounty / honor, loc level + bounty,
+              chi Sea 2 + server ping muot, ESP player, fruit M1.
+    Toan bo chay trong 1 namespace _G.BH, khong de len bien cua hub.
+=================================================================]]
+
+local BH = {}
+_G.BH = BH
+
+local function svc(name, fallback)
+    local ok, s = pcall(function() return game:GetService(name) end)
+    if ok and s then return s end
+    return fallback
+end
+
+local Players             = svc("Players", {})
+local VirtualUser         = svc("VirtualUser", {})
+local VirtualInputManager = svc("VirtualInputManager", {})
+local TeleportService     = svc("TeleportService", {})
+local StatsSvc            = svc("Stats", {})
+local HttpService         = svc("HttpService", {})
+
+local LP = Players.LocalPlayer
+BH.LP = LP
+
+--------------------------------------------------------------------------------
+-- CONFIG MAC DINH
+--------------------------------------------------------------------------------
+BH.Cfg = {
+    -- muc tieu
+    Mode          = "Bounty",     -- Bounty | Honor | Auto
+    LevelMin      = 2550,
+    BountyMin     = 1500000,
+    MaxDist       = 3000,
+    TeamFilter    = "Other",      -- Other | Marine | Pirate | Both
+    NeedStatRead  = false,        -- bat buoc doc duoc bounty/honor moi danh
+    Timeout       = 18,
+    -- danh
+    UseMelee      = true,
+    UseFruitM1    = true,
+    UseFruitSkill = true,
+    UseSword      = false,
+    UseGun        = false,
+    SkillOrder    = "Z-X-C-V",
+    SkillDelay    = 220,          -- ms giua cac skill
+    SkillCd       = 4,            -- giay hoi giua 2 lan combo
+    M1Speed       = 0.15,         -- giay giua 2 lan M1
+    AutoBuso      = true,
+    -- anti ban
+    Profile       = "Balanced",   -- Fast | Balanced | Stealth
+    TpPerMin      = 22,
+    WalkNear      = true,
+    RestOn        = true,
+    -- hp
+    HpEscape      = 20,           -- % hp -> bay chay
+    HpBack        = 45,           -- % hp -> quay lai danh
+    -- server
+    OnlySea2      = true,
+    PingFilter    = true,
+    MaxPing       = 150,
+    AutoHopIdle   = true,
+    HopIdle       = 25,           -- giay khong co muc tieu -> hop
+    -- esp
+    Esp           = false,
+    EspInfo       = true,
+    EspDist       = 5000,
+    -- auto doi ben
+    AutoSwitch    = false,
+    MaxStatM      = 30,           -- 30 = 30M bounty/honor thi doi ben
+}
+
+BH.State = {
+    Enabled   = false,
+    Running   = false,
+    Escaping  = false,
+    CurTarget = nil,
+    Kills     = 0,
+    Hops      = 0,
+    TpUsed    = 0,
+    LastSkill = 0,
+    LastEquip = 0,
+    LastHop   = 0,
+    LastRest  = os.clock(),
+    NextRest  = os.clock() + 600,
+    StartAt   = os.clock(),
+    Side      = "Bounty",
+    TpTimes   = {},
+    Log       = "idle",
+}
+
+BH.Place = { ["Sea 1"] = 2753915549, ["Sea 2"] = 4442272183, ["Sea 3"] = 7449423635 }
+
+--------------------------------------------------------------------------------
+-- TIEN ICH
+--------------------------------------------------------------------------------
+local function rand(a, b)
+    return a + math.random() * (b - a)
+end
+BH.rand = rand
+
+function BH.setLog(msg)
+    BH.State.Log = tostring(msg)
+end
+
+function BH.notify(title, text, dur)
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = tostring(title),
+            Text = tostring(text),
+            Duration = dur or 4,
+        })
+    end)
+end
+
+function BH.char()
+    local c = LP and LP.Character
+    if c and c:FindFirstChild("HumanoidRootPart") and c:FindFirstChildOfClass("Humanoid") then
+        return c
     end
-    repeat
-        wait()
-    until game:FindFirstChild("CoreGui")
-    repeat
-        wait()
-    until not game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("LoadingScreen")
-    repeat
-        wait()
-    until game:IsLoaded() and game.Players.LocalPlayer:FindFirstChild("DataLoaded")
-    repeat
-        wait()
-    until game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main (minimal)") or game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main")
-    v1 = game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main (minimal)")
-    if not v1 then
-        v1 = game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main")
+    return nil
+end
+
+function BH.hrp()
+    local c = BH.char()
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+function BH.hum()
+    local c = BH.char()
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+function BH.alive()
+    local h = BH.hum()
+    return h ~= nil and h.Health > 0
+end
+
+function BH.hpPct()
+    local h = BH.hum()
+    if not h or h.MaxHealth <= 0 then return 100 end
+    return (h.Health / h.MaxHealth) * 100
+end
+
+function BH.ping()
+    local ok, v = pcall(function()
+        return StatsSvc.Network.ServerStatsItem["Data Ping"]:GetValue()
+    end)
+    if ok and type(v) == "number" then return math.floor(v) end
+    return -1
+end
+
+function BH.seaName()
+    for name, id in pairs(BH.Place) do
+        if game.PlaceId == id then return name end
     end
-    repeat
-        wait()
-    until v1:FindFirstChild("ChooseTeam")
-    FireButton = function(p1)
-        p1.Selectable = true
-        game:GetService("GuiService").SelectedObject = p1
-        game:GetService("VirtualInputManager"):SendKeyEvent(true, "Return", false, p1)
-        game:GetService("VirtualInputManager"):SendKeyEvent(false, "Return", false, p1)
-        p1.Activated:Connect(function()
-            game:GetService("GuiService").SelectedObject = nil
+    return "Unknown"
+end
+
+--------------------------------------------------------------------------------
+-- LOC CONFIG THEO PROFILE (Fast / Balanced / Stealth)
+--------------------------------------------------------------------------------
+function BH.applyProfile(name)
+    if name == "Fast" then
+        BH.Cfg.TpPerMin = 40
+        BH.Cfg.SkillDelay = 150
+        BH.Cfg.M1Speed = 0.10
+        BH.Cfg.RestOn = false
+    elseif name == "Stealth" then
+        BH.Cfg.TpPerMin = 13
+        BH.Cfg.SkillDelay = 320
+        BH.Cfg.M1Speed = 0.24
+        BH.Cfg.RestOn = true
+    else
+        BH.Cfg.TpPerMin = 22
+        BH.Cfg.SkillDelay = 220
+        BH.Cfg.M1Speed = 0.15
+        BH.Cfg.RestOn = true
+    end
+    BH.Cfg.Profile = name
+end
+
+--------------------------------------------------------------------------------
+-- DI CHUYEN (co gioi han TP/phut + chia chang)
+--------------------------------------------------------------------------------
+function BH.tpBudget()
+    local now = os.clock()
+    local keep = {}
+    for _, t in ipairs(BH.State.TpTimes) do
+        if now - t < 60 then table.insert(keep, t) end
+    end
+    BH.State.TpTimes = keep
+    if #keep >= BH.Cfg.TpPerMin then return false end
+    table.insert(keep, now)
+    BH.State.TpUsed = BH.State.TpUsed + 1
+    return true
+end
+
+function BH.moveTo(pos)
+    local c = BH.char()
+    if not c or not pos then return end
+    local hrp = c:FindFirstChild("HumanoidRootPart")
+    local hum = c:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum then return end
+
+    local dist = (pos - hrp.Position).Magnitude
+    if dist < 4 then return end
+
+    if BH.Cfg.WalkNear and dist < 160 then
+        pcall(function() hum:MoveTo(pos) end)
+        return
+    end
+
+    if not BH.tpBudget() then
+        pcall(function() hum:MoveTo(pos) end)
+        return
+    end
+
+    local dir = (pos - hrp.Position).Unit
+    local travel = math.min(dist - 6, 260)
+    local dest = hrp.Position + dir * travel
+    pcall(function()
+        hrp.CFrame = CFrame.lookAt(dest, Vector3.new(pos.X, dest.Y, pos.Z))
+    end)
+end
+
+function BH.tpTo(pos)
+    local hrp = BH.hrp()
+    if not hrp or not pos then return end
+    pcall(function()
+        hrp.CFrame = CFrame.new(pos)
+    end)
+end
+
+function BH.aimAt(hrpTarget)
+    local c = BH.char()
+    if not c or not hrpTarget then return end
+    local hrp = c:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        if cam then
+            cam.CFrame = CFrame.new(cam.CFrame.Position, hrpTarget.Position)
+        end
+    end)
+    pcall(function()
+        hrp.CFrame = CFrame.lookAt(hrp.Position, Vector3.new(hrpTarget.Position.X, hrp.Position.Y, hrpTarget.Position.Z))
+    end)
+end
+
+--------------------------------------------------------------------------------
+-- DOC STAT (level / bounty / honor) - nhieu nguon, co doc billboard tren dau
+--------------------------------------------------------------------------------
+local function parseNum(txt)
+    if type(txt) == "number" then return txt end
+    if type(txt) ~= "string" then return nil end
+    local num, suf = txt:match("([%d%.]+)%s*([KkMmBb]?)")
+    if not num then return nil end
+    local n = tonumber(num)
+    if not n then return nil end
+    suf = string.upper(suf or "")
+    if suf == "K" then n = n * 1000
+    elseif suf == "M" then n = n * 1000000
+    elseif suf == "B" then n = n * 1000000000 end
+    return math.floor(n)
+end
+
+function BH.getLevel(plr)
+    if not plr then return nil end
+    local ls = plr:FindFirstChild("leaderstats")
+    if ls then
+        local lv = ls:FindFirstChild("Level")
+        if lv and lv:IsA("ValueBase") then return tonumber(lv.Value) end
+    end
+    local ok, at = pcall(function() return plr:GetAttribute("Level") end)
+    if ok and type(at) == "number" then return at end
+    return nil
+end
+
+local STAT_NAMES = { Bounty = { "Bounty", "bounty" }, Honor = { "Honor", "honor", "Honour" } }
+
+function BH.getStat(plr, kind)
+    if not plr then return nil end
+    local names = STAT_NAMES[kind] or STAT_NAMES.Bounty
+
+    -- 1. attribute
+    for _, n in ipairs(names) do
+        local ok, at = pcall(function() return plr:GetAttribute(n) end)
+        if ok and type(at) == "number" then return at end
+    end
+
+    -- 2. leaderstats / Data folder / player folder
+    local holders = { plr:FindFirstChild("leaderstats"), plr:FindFirstChild("Data"), plr:FindFirstChild("Stats") }
+    for _, h in ipairs(holders) do
+        if h then
+            for _, n in ipairs(names) do
+                local v = h:FindFirstChild(n)
+                if v and v:IsA("ValueBase") then return tonumber(v.Value) end
+            end
+        end
+    end
+
+    -- 3. billboard tren dau (game hien bounty bang chu, vd "1.5M")
+    local ch = plr.Character
+    if ch then
+        local head = ch:FindFirstChild("Head")
+        if head then
+            for _, d in ipairs(head:GetDescendants()) do
+                if d:IsA("TextLabel") then
+                    local low = (string.lower(d.Name) .. " " .. string.lower(tostring(d.Text)))
+                    local hitName = false
+                    for _, n in ipairs(names) do
+                        if string.find(low, string.lower(n), 1, true) then hitName = true break end
+                    end
+                    if hitName then
+                        local v = parseNum(d.Text)
+                        if v then return v end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+function BH.myStat(kind)
+    return BH.getStat(LP, kind)
+end
+
+--------------------------------------------------------------------------------
+-- TEAM / SAFEZONE / CHECK MUC TIEU
+--------------------------------------------------------------------------------
+function BH.teamName(plr)
+    local ok, t = pcall(function()
+        return plr.Team and plr.Team.Name or nil
+    end)
+    if ok and t then return t end
+    return nil
+end
+
+local safeCache = { at = 0, parts = {} }
+local SAFE_PAT = { "safezone", "safe zone", "safepart" }
+
+function BH.safeParts()
+    if os.clock() - safeCache.at < 30 then return safeCache.parts end
+    local parts = {}
+    local roots = { workspace }
+    for _, r in ipairs(roots) do
+        local ok, kids = pcall(function() return r:GetChildren() end)
+        if ok then
+            for _, k in ipairs(kids) do
+                if k:IsA("BasePart") then
+                    local low = string.lower(k.Name)
+                    for _, p in ipairs(SAFE_PAT) do
+                        if string.find(low, p, 1, true) then table.insert(parts, k) break end
+                    end
+                elseif k:IsA("Model") or k:IsA("Folder") then
+                    local ok2, sub = pcall(function() return k:GetChildren() end)
+                    if ok2 then
+                        for _, s in ipairs(sub) do
+                            if s:IsA("BasePart") then
+                                local low = string.lower(s.Name)
+                                for _, p in ipairs(SAFE_PAT) do
+                                    if string.find(low, p, 1, true) then table.insert(parts, s) break end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    safeCache.at = os.clock()
+    safeCache.parts = parts
+    return parts
+end
+
+function BH.inSafezone(plr)
+    local ch = plr and plr.Character
+    if not ch then return false end
+    local hrp = ch:FindFirstChild("HumanoidRootPart")
+    if not hrp then return false end
+
+    local ok, at = pcall(function() return plr:GetAttribute("InSafeZone") or plr:GetAttribute("SafeZone") end)
+    if ok and at == true then return true end
+
+    for _, part in ipairs(BH.safeParts()) do
+        local ok2, hit = pcall(function()
+            local size = part.Size
+            local r = math.max(size.X, size.Z) / 2 + 15
+            return (part.Position - hrp.Position).Magnitude <= r
         end)
+        if ok2 and hit then return true end
     end
-    repeat
-        wait()
+    return false
+end
+
+function BH.scoreOf(plr, kind)
+    local st = BH.getStat(plr, kind)
+    if st then return st end
+    local lv = BH.getLevel(plr)
+    if lv then return lv * 1000 end
+    return 0
+end
+
+function BH.isValid(plr)
+    if not plr or plr == LP then return false end
+    local ch = plr.Character
+    if not ch then return false end
+    local hum = ch:FindFirstChildOfClass("Humanoid")
+    local hrp = ch:FindFirstChild("HumanoidRootPart")
+    if not hum or not hrp or hum.Health <= 0 then return false end
+
+    -- team
+    local tf = BH.Cfg.TeamFilter
+    local myTeam = BH.teamName(LP)
+    local tTeam = BH.teamName(plr)
+    if tf == "Marine" and tTeam and not string.find(string.lower(tTeam), "marine", 1, true) then return false end
+    if tf == "Pirate" and tTeam and not string.find(string.lower(tTeam), "pirate", 1, true) then return false end
+    if tf == "Other" and tTeam and myTeam and tTeam == myTeam then return false end
+
+    -- level
+    local lv = BH.getLevel(plr)
+    if lv and lv < BH.Cfg.LevelMin then return false end
+
+    -- bounty / honor
+    local kind = BH.Cfg.Mode == "Honor" and "Honor" or "Bounty"
+    local st = BH.getStat(plr, kind)
+    if st then
+        if st < BH.Cfg.BountyMin then return false end
+    elseif BH.Cfg.NeedStatRead then
+        return false
+    end
+
+    -- safezone
+    if BH.inSafezone(plr) then return false end
+
+    -- khoang cach
+    local my = BH.hrp()
+    if not my then return false end
+    local dist = (hrp.Position - my.Position).Magnitude
+    if dist > BH.Cfg.MaxDist then return false end
+
+    return true
+end
+
+function BH.findTarget()
+    local best, bestScore = nil, -1
+    local my = BH.hrp()
+    if not my then return nil end
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if BH.isValid(plr) then
+            local dist = (plr.Character.HumanoidRootPart.Position - my.Position).Magnitude
+            local sc = BH.scoreOf(plr, BH.Cfg.Mode == "Honor" and "Honor" or "Bounty")
+            sc = sc - dist * 2
+            if sc > bestScore then
+                best, bestScore = plr, sc
+            end
+        end
+    end
+    return best
+end
+
+--------------------------------------------------------------------------------
+-- TOOL: phan loai + trang bi + bam
+--------------------------------------------------------------------------------
+local FRUITS = {}
+for _, n in ipairs({
+    "Rocket","Spin","Chop","Spring","Bomb","Smoke","Spike","Flame","Falcon","Ice","Sand","Dark","Diamond",
+    "Light","Rubber","Barrier","Ghost","Magma","Door","Gravity","Quake","Buddha","Love","Spider","Sound",
+    "Phoenix","Portal","Rumble","Pain","Blizzard","Gravity","Mammoth","T-Rex","Dough","Shadow","Venom",
+    "Control","Spirit","Dragon","Leopard","Kitsune","Yeti","Gas","Blade","Creation","Revive","Chop",
+}) do FRUITS[n] = true end
+
+local MELEES = {}
+for _, n in ipairs({
+    "Combat","Black Leg","Fishman Karate","Superhuman","Death Step","Sharkman Karate",
+    "Electric Claw","Dragon Talon","Godhuman","Sanguine Art","Drill",
+}) do MELEES[n] = true end
+
+local function toolClass(t)
+    if not t or not t:IsA("Tool") then return "Other" end
+    local ok, at = pcall(function() return t:GetAttribute("Fruit") end)
+    if ok and at ~= nil and at ~= false then return "Fruit" end
+    local tip = string.lower(tostring(t.ToolTip or ""))
+    if string.find(tip, "fruit", 1, true) or FRUITS[t.Name] then return "Fruit" end
+    if string.find(tip, "sword", 1, true) then return "Sword" end
+    if string.find(tip, "gun", 1, true) then return "Gun" end
+    if string.find(tip, "melee", 1, true) or string.find(tip, "fighting", 1, true) or MELEES[t.Name] then return "Melee" end
+    return "Other"
+end
+BH.toolClass = toolClass
+
+local SWORDS = {}
+for _, n in ipairs({
+    "Katana","Cutlass","Dual Katana","Iron Mace","Triple Katana","Pipe","Dual Headed Blade","Iron Blade",
+    "Saber","Dark Blade","Yama","Tushita","Shisui","Wando","Saddi","Rengoku","Sadui","Longsword",
+    "Bisento","Pole","Koko","Midnight Blade","True Triple Katana","Dragonheart","Cursed Dual Katana",
+    "Fox Lamp","Hallow Scimitar","Shark Anchor","Serpent Bow","Buddy Sword","Dark Dagger","Trident",
+}) do SWORDS[n] = true end
+
+local function scanTools()
+    local list = {}
+    local ch = BH.char()
+    local bag = LP:FindFirstChild("Backpack")
+    for _, cont in ipairs({ ch, bag }) do
+        if cont then
+            for _, t in ipairs(cont:GetChildren()) do
+                if t:IsA("Tool") then table.insert(list, t) end
+            end
+        end
+    end
+    return list
+end
+
+function BH.equip(class)
+    local ch = BH.char()
+    if not ch then return nil end
+    local hum = ch:FindFirstChildOfClass("Humanoid")
+    if not hum then return nil end
+
+    local cur = ch:FindFirstChildOfClass("Tool")
+    if cur and toolClass(cur) == class then return cur end
+
+    if os.clock() - BH.State.LastEquip < 0.8 then return nil end
+
+    for _, t in ipairs(scanTools()) do
+        if toolClass(t) == class then
+            local ok = pcall(function() hum:EquipTool(t) end)
+            if ok then
+                BH.State.LastEquip = os.clock()
+                return t
+            end
+        end
+    end
+    return nil
+end
+
+function BH.click()
+    local ch = BH.char()
+    if not ch then return end
+    local tool = ch:FindFirstChildOfClass("Tool")
+    if tool then
+        pcall(function() tool:Activate() end)
+    end
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        VirtualUser:Button1Down(Vector2.new(0, 0), cam.CFrame)
+        VirtualUser:Button1Up(Vector2.new(0, 0), cam.CFrame)
+    end)
+end
+
+function BH.key(k)
+    pcall(function() VirtualInputManager:SendKeyEvent(true, k, false, game) end)
+    task.wait(0.04)
+    pcall(function() VirtualInputManager:SendKeyEvent(false, k, false, game) end)
+end
+
+function BH.castSkills()
+    local order = BH.Cfg.SkillOrder
+    local keys
+    if order == "Z-C-X-V" then keys = { "Z", "C", "X", "V" }
+    elseif order == "X-Z-C-V" then keys = { "X", "Z", "C", "V" }
+    elseif order == "Random" then
+        keys = { "Z", "X", "C", "V" }
+        for i = #keys, 2, -1 do
+            local j = math.random(i)
+            keys[i], keys[j] = keys[j], keys[i]
+        end
+    else
+        keys = { "Z", "X", "C", "V" }
+    end
+
+    for _, k in ipairs(keys) do
+        if not BH.Cfg.Enabled then break end
+        if not BH.State.CurTarget then break end
+        BH.key(k)
+        task.wait((BH.Cfg.SkillDelay / 1000) * rand(0.8, 1.25))
+    end
+    pcall(function() BH.key("F") end)
+    BH.State.LastSkill = os.clock()
+end
+
+--------------------------------------------------------------------------------
+-- COMBO DANH 1 MUC TIEU
+--------------------------------------------------------------------------------
+function BH.attack(target)
+    local th = target and target.Character
+    if not th then return end
+    local thrp = th:FindFirstChild("HumanoidRootPart")
+    if not thrp then return end
+
+    BH.aimAt(thrp)
+
+    -- Fruit M1 la donh chinh (uu tien)
+    if BH.Cfg.UseFruitM1 then
+        local t = BH.equip("Fruit")
+        if t then
+            BH.click()
+            task.wait(BH.Cfg.M1Speed * rand(0.85, 1.2))
+            BH.click()
+        end
+    end
+
+    -- Melee them moi ~2s, khong doi tool lien tuc
+    if BH.Cfg.UseMelee and os.clock() - (BH.State.LastMelee or 0) > 2 then
+        local t = BH.equip("Melee")
+        if t then
+            BH.click()
+            BH.State.LastMelee = os.clock()
+        end
+    end
+
+    if BH.Cfg.UseSword and os.clock() - (BH.State.LastSword or 0) > 2.5 then
+        local t = BH.equip("Sword")
+        if t then
+            BH.click()
+            BH.State.LastSword = os.clock()
+        end
+    end
+
+    if BH.Cfg.UseGun and os.clock() - (BH.State.LastGun or 0) > 2 then
+        local t = BH.equip("Gun")
+        if t then
+            BH.click()
+            BH.State.LastGun = os.clock()
+        end
+    end
+
+    if BH.Cfg.UseFruitSkill and os.clock() - BH.State.LastSkill > BH.Cfg.SkillCd then
+        BH.castSkills()
+    end
+end
+
+function BH.engage(target)
+    local t0 = os.clock()
+    BH.State.CurTarget = target
+    local startKills = BH.State.Kills
+
+    while BH.Cfg.Enabled and target do
+        if not BH.alive() then break end
+        if BH.State.Escaping then break end
+        if os.clock() - t0 > BH.Cfg.Timeout then break end
+
+        local ch = target.Character
+        if not ch then break end
+        local hum = ch:FindFirstChildOfClass("Humanoid")
+        local hrp = ch:FindFirstChild("HumanoidRootPart")
+        if not hum or not hrp or hum.Health <= 0 then break end
+        if not BH.isValid(target) then break end
+
+        local my = BH.hrp()
+        if not my then break end
+        local dist = (hrp.Position - my.Position).Magnitude
+
+        if dist > 14 then
+            BH.moveTo(hrp.Position)
+        else
+            BH.attack(target)
+        end
+
+        task.wait(rand(0.05, 0.12))
+    end
+
+    BH.State.CurTarget = nil
+    if BH.State.Kills > startKills then
+        BH.setLog("ha muc tieu, tong " .. BH.State.Kills)
+    end
+end
+
+--------------------------------------------------------------------------------
+-- CHAY KHI HP THAP
+--------------------------------------------------------------------------------
+function BH.escape()
+    if BH.State.Escaping then return end
+    BH.State.Escaping = true
+    BH.setLog("HP thap - bay chay")
+    local hrp = BH.hrp()
+    local hum = BH.hum()
+    if hrp then
         pcall(function()
-            if getgenv().Setting.Team ~= "Pirate" then
-                FireButton(game:GetService("Players").LocalPlayer.PlayerGui["Main (minimal)"].ChooseTeam.Container.Marines.Frame.TextButton)
-                wait(1)
-            else
-                FireButton(game:GetService("Players").LocalPlayer.PlayerGui["Main (minimal)"].ChooseTeam.Container.Pirates.Frame.TextButton)
-                wait(1)
-            end
+            hrp.CFrame = hrp.CFrame + Vector3.new(0, 320, 0)
         end)
-    until not ((not game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main (minimal)") or not game:GetService("Players").LocalPlayer.PlayerGui["Main (minimal)"]:FindFirstChild("ChooseTeam") or game:GetService("Players").LocalPlayer.PlayerGui["Main (minimal)"]:WaitForChild("ChooseTeam").Visible) and (not game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main") or not game:GetService("Players").LocalPlayer.PlayerGui.Main:FindFirstChild("ChooseTeam") or game:GetService("Players").LocalPlayer.PlayerGui.Main:WaitForChild("ChooseTeam").Visible))
-    game:GetService("GuiService").SelectedObject = nil
-    repeat
-        wait()
-    until game.CoreGui
-    u38_v2 = getgenv()
-    u38_v3 = syn
-    if u38_v3 then
-        u38_v3 = syn.request
     end
-    if not u38_v3 then
-        u38_v3 = identifyexecutor() == "Fluxus"
-        if u38_v3 then
-            u38_v3 = request
+    local t0 = os.clock()
+    while BH.Cfg.Enabled and BH.hpPct() < BH.Cfg.HpBack and os.clock() - t0 < 45 do
+        -- bay len giu do cao, cho hoi
+        local h = BH.hrp()
+        if h and h.Velocity.Magnitude < 2000 then
+            pcall(function() h.Velocity = Vector3.new(0, 25, 0) end)
+        end
+        task.wait(0.3)
+    end
+    BH.State.Escaping = false
+    BH.setLog("hoi xong, quay lai")
+end
+
+--------------------------------------------------------------------------------
+-- SERVER HOP: chi Sea 2 + loc ping
+--------------------------------------------------------------------------------
+local function httpGet(url)
+    local ok, res = pcall(function() return game:HttpGet(url) end)
+    if ok and type(res) == "string" and #res > 10 then return res end
+    return nil
+end
+
+function BH.fetchServers(placeId)
+    local out = {}
+    local cursor = nil
+    for _ = 1, 3 do
+        local url = "https://games.roblox.com/v1/games/" .. tostring(placeId) ..
+                    "/servers/Public?sortOrder=Asc&limit=100" .. (cursor and ("&cursor=" .. cursor) or "")
+        local body = httpGet(url)
+        if not body then break end
+        local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
+        if not ok or type(data) ~= "table" or type(data.data) ~= "table" then break end
+        for _, s in ipairs(data.data) do
+            if s.id and s.playing and s.maxPlayers and s.id ~= game.JobId and s.playing < s.maxPlayers then
+                table.insert(out, s)
+            end
+        end
+        cursor = data.nextPageCursor
+        if not cursor then break end
+    end
+    return out
+end
+
+function BH.hop(reason)
+    if os.clock() - BH.State.LastHop < 12 then return end
+    BH.State.LastHop = os.clock()
+    BH.State.Hops = BH.State.Hops + 1
+    BH.setLog("hop server (" .. tostring(reason or "het muc tieu") .. ")")
+
+    local targetPlace = BH.Cfg.OnlySea2 and BH.Place["Sea 2"] or game.PlaceId
+
+    if game.PlaceId ~= targetPlace then
+        pcall(function() TeleportService:Teleport(targetPlace, LP) end)
+        return
+    end
+
+    local servers = BH.fetchServers(targetPlace)
+    if #servers == 0 then
+        pcall(function() TeleportService:Teleport(targetPlace, LP) end)
+        return
+    end
+    table.sort(servers, function(a, b) return (a.playing or 99) < (b.playing or 99) end)
+    local pick = servers[1]
+    pcall(function()
+        TeleportService:TeleportToPlaceInstance(targetPlace, pick.id, LP)
+    end)
+end
+
+--------------------------------------------------------------------------------
+-- ESP PLAYER (Highlight + bang ten co level/bounty)
+--------------------------------------------------------------------------------
+local ESP_TAG = "BH_Esp"
+
+function BH.espClear()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        local ch = plr.Character
+        if ch then
+            local h = ch:FindFirstChild(ESP_TAG)
+            if h then h:Destroy() end
         end
     end
-    if not u38_v3 then
-        u38_v3 = http_request
+end
+
+local function makeEsp(plr)
+    local ch = plr.Character
+    if not ch then return nil end
+    local head = ch:FindFirstChild("Head") or ch:FindFirstChild("HumanoidRootPart")
+    if not head then return nil end
+    if ch:FindFirstChild(ESP_TAG) then return ch[ESP_TAG] end
+
+    local hl = Instance.new("Highlight")
+    hl.Name = ESP_TAG
+    hl.Parent = ch
+    hl.Adornee = ch
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.FillTransparency = 0.6
+    hl.OutlineTransparency = 0
+    hl.FillColor = Color3.fromRGB(255, 90, 90)
+    hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+
+    if BH.Cfg.EspInfo then
+        local bg = Instance.new("BillboardGui")
+        bg.Name = ESP_TAG
+        bg.Adornee = head
+        bg.Size = UDim2.fromOffset(230, 46)
+        bg.StudsOffset = Vector3.new(0, 2.6, 0)
+        bg.AlwaysOnTop = true
+        bg.MaxDistance = BH.Cfg.EspDist
+        bg.Parent = head
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Name = "Info"
+        lbl.BackgroundTransparency = 1
+        lbl.Size = UDim2.fromScale(1, 1)
+        lbl.Font = Enum.Font.GothamBold
+        lbl.TextScaled = true
+        lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+        lbl.TextStrokeTransparency = 0.2
+        lbl.Text = plr.Name
+        lbl.Parent = bg
     end
-    if not u38_v3 then
-        u38_v3 = http.request
-    end
-    if not u38_v3 then
-        u38_v3 = requests
-    end
-    u38_v2.ExploitReq = u38_v3
-    u38_v2 = false
-    v4 = function(p1)
-        local v4, v7, v13, u3_v6, u3_v8, u3_v9, u3_v10, u3_v11, u3_v14, u3_v15, u3_v16, u3_v17
-        local u3_v18, u3_v19
-        local u3_v2 = tick()
-        if getgenv().Key then
-            if #getgenv().Key == 24 then
-                loadstring("--")()
-                loadstring("getgenv().ditconmemaythangsvvando = true")()
-                if getgenv().ditconmemaythangsvvando then
-                    v4 = syn
-                    if v4 then
-                        v4 = syn.request
-                    end
-                    if not v4 then
-                        v4 = identifyexecutor() == "Fluxus"
-                        if v4 then
-                            v4 = request
-                        end
-                    end
-                    if not v4 then
-                        v4 = http_request
-                    end
-                    if not v4 then
-                        v4 = http.request
-                    end
-                    if not v4 then
-                        v4 = requests
-                    end
-                    u3_v6 = function()
-                        local v1 = ""
-                        for v5 = 1, 5 do
-                            v1 = v1 .. string.sub(tostring({}), 18, math.random(-5, -2))
-                        end
-                        return v1
-                    end
-                    v7 = v4({
-                        Url = "https://banana-hub.xyz" .. "/api/v1/ydshgkpuou?a=" .. u3_v6() .. "&b=" .. getgenv().Key .. "&c=" .. u3_v6(),
-                        Method = "GET"
-                    })
-                    if v7.StatusCode ~= 200 then
-                        if v7.Body == "c8fe3cdb2634a1686f45010521ec1efb" then
-                            u3_v8 = function(p1)
-                                return p1 - p1 % 1
-                            end
-                            u3_v9 = function(p1, p2, p3)
-                                local v4 = 1
-                                while p2 > 0 do
-                                    if p2 % 2 == 1 then
-                                        v4 = v4 * p1 % p3
-                                    end
-                                    p1 = p1 * p1 % p3
-                                    p2 = u3_v8(p2 / 2)
-                                end
-                                return v4
-                            end
-                            u3_v10 = function(p1, p2)
-                                local v3 = {}
-                                local v4 = ("([^%s]+)"):format(p2)
-                                for v6, v7 in p1:gmatch(v4) do
-                                    table.insert(v3, v6)
-                                end
-                                return v3
-                            end
-                            u3_v11 = function(p1)
-                                local v2 = tick()
-                                local u47_v3 = nil
-                                local v4, v5 = pcall(function()
-                                    u47_v3 = ExploitReq({ Url = p1, Method = "GET" })
-                                    if u47_v3.StatusCode ~= 403 then
-                                        if identifyexecutor():find("Swift") or identifyexecutor():find("Sonar") or u47_v3.Success then
-                                            if not u47_v3.Headers then
-                                                while true do end
-                                            end
-                                        else
-                                            while true do end
-                                        end
-                                    else
-                                        game.Players.LocalPlayer:Kick(u47_v3.Body)
-                                    end
-                                end)
-                                if not v4 or tick() - v2 < 0.001 then
-                                    return u47_v3
-                                else
-                                    while true do end
-                                end
-                            end
-                            v13 = string.char
-                            u3_v14 = table.create(255)
-                            for u3_v18 = 0, 255 do
-                                u3_v19 = v13(u3_v18)
-                                u3_v14[u3_v18] = u3_v19
-                                u3_v14[u3_v19] = u3_v18
-                            end
-                            u3_v15 = function(p1)
-                                local v5, v6
-                                local v2 = 1
-                                local v3 = ""
-                                while v2 <= #p1 do
-                                    v5 = string.sub(p1, v2, v2)
-                                    v6 = string.sub(p1, v2 + 1, v2 + v5)
-                                    v3 = v3 .. u3_v14[v6 - 79]
-                                    v2 = v2 + 1 + v5
-                                end
-                                return v3
-                            end
-                            u3_v16 = function(p1)
-                                local v4
-                                local v3 = ""
-                                while p1 > 0 do
-                                    v4 = math.fmod(p1, 16) + 1
-                                    p1 = math.floor(p1 / 16)
-                                    v3 = string.sub("0123456789abcdef", v4, v4) .. v3
-                                end
-                                if v3 == "" then
-                                    v3 = "00"
-                                end
-                                if #v3 % 2 == 1 then
-                                    v3 = "0" .. v3
-                                end
-                                return v3
-                            end
-                            u3_v17 = function(p1)
-                                return string.format("%02X", p1)
-                            end
-                            u3_v18 = function(p1)
-                                local v7
-                                local v2 = ""
-                                for v6 = 1, #p1 do
-                                    v7 = string.byte(p1, v6)
-                                    v2 = v2 .. u3_v17(v7)
-                                end
-                                return v2
-                            end
-                            u3_v19 = function(p1, p2)
-                                local v7
-                                if not inv256 then
-                                    inv256 = {}
-                                    for v6 = 0, 127 do
-                                        v7 = -1
-                                        repeat
-                                            v7 = v7 + 2
-                                        until v7 * (2 * v6 + 1) % 256 == 1
-                                        inv256[v6] = v7
-                                    end
-                                end
-                                local u106_v3 = 1272164322303177
-                                local u106_v4 = 16384 + p2
-                                return p1:gsub(".", function(p1)
-                                    local v2 = u106_v3 % 274877906944
-                                    local v3 = (u106_v3 - v2) / 274877906944
-                                    local v4 = v3 % 128
-                                    p1 = p1:byte()
-                                    local v5 = (p1 * inv256[v4] - (v3 - v4) / 128) % 256
-                                    u106_v3 = v2 * u106_v4 + v3 + v5 + p1
-                                    return u3_v16(v5)
-                                end)
-                            end;
-                            (function(p1)
-                                print("[wl bye van do]: checking...")
-                                local v2 = 3547
-                                local v3 = 73387
-                                local v4 = Random.new():NextNumber(100, 9999)
-                                local v5 = u3_v9(v2, v4, v3)
-                                local v6 = u3_v6()
-                                local v7 = u3_v18(v6 .. v5)
-                                local u17_v10 = u3_v19(game.Players.LocalPlayer.Name, v5)
-                                local v8, u17_v9 = pcall(u3_v11, "https://banana-hub.xyz" .. "/api/v1/ivhpxfzersxt?a=" .. v6 .. "&b=" .. u17_v10 .. "&c=" .. v5 .. "&d=" .. v7 .. "&e=" .. u3_v19(p1, v5))
-                                u17_v10 = nil
-                                local v11, v12 = pcall(function()
-                                    u17_v10 = u3_v10(u17_v9.Body, "-")
-                                end)
-                                if not v11 then
-                                    game.Players.LocalPlayer:Kick("Fail convert, retry execute! " .. tostring(u17_v9.Body))
-                                end
-                                local v13 = u3_v9(u17_v10[2], v4, v3)
-                                local v14 = u3_v15(u17_v10[1])
-                                if v14 == v13 .. p1 then
-                                    print(("[wl bye van do]: whitelisted, load %s second"):format(tick() - u3_v2))
-                                    u38_v2 = true
-                                end
-                            end)(getgenv().Key)
-                        else
-                            return game.Players.LocalPlayer:Kick("Fail to get script!")
-                        end
-                    else
-                        return game.Players.LocalPlayer:Kick(v7.Body)
-                    end
+    return hl
+end
+
+function BH.espTick()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local hl = makeEsp(plr)
+            if hl then
+                local valid = BH.isValid(plr)
+                local ok, tTeam = pcall(function() return plr.Team and plr.Team.Name end)
+                if valid then
+                    hl.FillColor = Color3.fromRGB(80, 255, 120)
+                elseif ok and tTeam and BH.teamName(LP) and tTeam == BH.teamName(LP) then
+                    hl.FillColor = Color3.fromRGB(120, 170, 255)
                 else
-                    while true do end
+                    hl.FillColor = Color3.fromRGB(255, 90, 90)
                 end
-            else
-                return warn("send your key pls!")
+
+                local info = plr.Character.Head and plr.Character.Head:FindFirstChild(ESP_TAG)
+                if info then
+                    local lbl = info:FindFirstChild("Info")
+                    if lbl then
+                        local lv = BH.getLevel(plr)
+                        local st = BH.getStat(plr, BH.Cfg.Mode == "Honor" and "Honor" or "Bounty")
+                        local my = BH.hrp()
+                        local d = my and math.floor((plr.Character.HumanoidRootPart.Position - my.Position).Magnitude) or 0
+                        lbl.Text = string.format("%s | Lv %s | %s | %dm",
+                            plr.Name,
+                            lv and tostring(lv) or "?",
+                            st and (string.format("%.2fM", st / 1000000)) or "?",
+                            d)
+                    end
+                    info.MaxDistance = BH.Cfg.EspDist
+                end
             end
+        end
+    end
+end
+
+--------------------------------------------------------------------------------
+-- AUTO DOI BEN (Bounty <-> Honor khi 1 ben max)
+--------------------------------------------------------------------------------
+function BH.sideTick()
+    if not BH.Cfg.AutoSwitch then return end
+    local cap = BH.Cfg.MaxStatM * 1000000
+    local b = BH.myStat("Bounty")
+    local h = BH.myStat("Honor")
+    local cur = BH.State.Side
+    if cur == "Bounty" and b and b >= cap then
+        BH.State.Side = "Honor"
+        BH.Cfg.Mode = "Honor"
+        BH.setLog("Bounty max -> chuyen Honor")
+        BH.notify("Bounty Hunter", "Bounty da max, chuyen sang cay Honor")
+    elseif cur == "Honor" and h and h >= cap then
+        BH.State.Side = "Bounty"
+        BH.Cfg.Mode = "Bounty"
+        BH.setLog("Honor max -> chuyen Bounty")
+        BH.notify("Bounty Hunter", "Honor da max, chuyen sang cay Bounty")
+    end
+end
+
+--------------------------------------------------------------------------------
+-- VONG LAP CHINH
+--------------------------------------------------------------------------------
+function BH.tick()
+    if not BH.Cfg.Enabled then return end
+    if not BH.alive() then
+        BH.setLog("dang cho hoi sinh")
+        return
+    end
+
+    if BH.hpPct() <= BH.Cfg.HpEscape then
+        BH.escape()
+        return
+    end
+
+    -- nghi tu dong
+    if BH.Cfg.RestOn then
+        local now = os.clock()
+        if now > BH.State.NextRest then
+            BH.setLog("nghi tay")
+            task.wait(rand(10, 35))
+            BH.State.NextRest = os.clock() + rand(480, 1140)
+            return
+        end
+    end
+
+    -- ping cao thi hop
+    if BH.Cfg.PingFilter then
+        local p = BH.ping()
+        if p > 0 and p > BH.Cfg.MaxPing + 60 then
+            BH.hop("ping " .. p .. "ms")
+            return
+        end
+    end
+
+    BH.sideTick()
+
+    local target = BH.findTarget()
+    if target then
+        BH.engage(target)
+    else
+        BH.setLog("khong co muc tieu")
+        if BH.Cfg.AutoHopIdle and os.clock() - BH.State.LastHop > BH.Cfg.HopIdle then
+            BH.hop("khong co muc tieu")
+            task.wait(3)
         else
-            return warn("send your key pls!")
+            task.wait(1)
         end
     end
-    if #getgenv().Key ~= 32 then
-        v4(getgenv().Key)
-        repeat
-            wait()
-        until u38_v2 == true
-        u38_v3 = Instance.new("ScreenGui")
-        v4 = Instance.new("TextLabel")
-        v5 = Instance.new("UIStroke")
-        v6 = Instance.new("UIStroke")
-        u38_v7 = Instance.new("TextLabel")
-        v8 = Instance.new("UIStroke")
-        u38_v9 = Instance.new("TextLabel")
-        v10 = Instance.new("UIStroke")
-        u38_v11 = Instance.new("TextLabel")
-        v12 = Instance.new("UIStroke")
-        u38_v13 = Instance.new("TextLabel")
-        u38_v14 = Instance.new("Animation")
-        if game.CoreGui:FindFirstChild("Banana Bounty UI") then
-            game.CoreGui["Banana Bounty UI"]:Destroy()
-        end
-        getgenv().SendMessage = function(p1)
-            u38_v14.AnimationId = "http://www.roblox.com/asset/?id=1bananauser" .. tostring(p1)
-            game.Players.LocalPlayer.Character.Humanoid:LoadAnimation(u38_v14):Play()
-        end
-        u38_v15 = {}
-        PlayerAdded = function(p1)
-            if p1.Character and p1.Character:FindFirstChild("Humanoid") then
-                p1.character.Humanoid.AnimationPlayed:Connect(function(p1)
-                    local u95_v3
-                    local v2 = p1.Animation.AnimationId
-                    if string.match(v2, "bananauser") then
-                        u95_v3 = false
-                        v2 = ((v2:gsub(".", function(p1)
-                            if not u95_v3 then
-                                if p1 == "=" then
-                                    u95_v3 = true
-                                end
-                                return ""
-                            else
-                                return p1
-                            end
-                        end)):gsub("bananauser", "")):sub(2)
-                        if p1 ~= game.Players.LocalPlayer.Name and v2 == "ChuoiCon" and not table.find(u38_v15, p1) then
-                            table.insert(u38_v15, p1)
-                            SendMessage("ChuoiCon")
-                        end
-                    end
-                end)
+end
+
+function BH.start()
+    if BH.State.Running then return end
+    BH.State.Running = true
+    BH.Cfg.Enabled = true
+    BH.State.StartAt = os.clock()
+
+    task.spawn(function()
+        while BH.State.Running do
+            local ok, err = pcall(BH.tick)
+            if not ok then
+                BH.setLog("loi: " .. tostring(err))
+                task.wait(1)
             end
+            task.wait(0.05)
         end
-        for u38_v17, u38_v18 in pairs(game.Players:GetChildren()) do
-            if u38_v18.Name ~= game.Players.LocalPlayer.Name then
-                PlayerAdded(u38_v18)
+    end)
+
+    task.spawn(function()
+        while BH.State.Running do
+            if BH.Cfg.Esp then
+                pcall(BH.espTick)
             end
+            task.wait(0.35)
         end
-        game.Players.PlayerAdded:Connect(PlayerAdded)
-        for u38_v17, u38_v18 in pairs(game.Players:GetChildren()) do
-            if u38_v18.Name ~= game.Players.LocalPlayer.Name then
-                PlayerAdded(u38_v18)
-            end
+    end)
+
+    BH.setLog("dang chay")
+    BH.notify("Bounty Hunter", "Da bat auto bounty")
+end
+
+function BH.stop()
+    BH.Cfg.Enabled = false
+    BH.State.Running = false
+    BH.State.CurTarget = nil
+    BH.setLog("da tat")
+end
+
+--------------------------------------------------------------------------------
+-- TEST DOC STAT (de biet client nay doc duoc gi)
+--------------------------------------------------------------------------------
+function BH.testStats()
+    local lines = {}
+    table.insert(lines, "Sea: " .. BH.seaName() .. " | ping: " .. BH.ping() .. "ms")
+    table.insert(lines, "Level min: " .. BH.Cfg.LevelMin .. " | Bounty min: " .. (BH.Cfg.BountyMin / 1000000) .. "M")
+    local countOk, countAll = 0, 0
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP then
+            countAll = countAll + 1
+            local lv = BH.getLevel(plr)
+            local b = BH.getStat(plr, "Bounty")
+            local h = BH.getStat(plr, "Honor")
+            if lv or b or h then countOk = countOk + 1 end
+            table.insert(lines, string.format("%s | Lv:%s | B:%s | H:%s", plr.Name,
+                lv and tostring(lv) or "?", b and tostring(b) or "?", h and tostring(h) or "?"))
         end
-        SendMessage("ChuoiCon")
-        chuoicon = function()
-            if #u38_v15 <= 1 then
-                return #u38_v15 .. " Banana User"
+    end
+    table.insert(lines, string.format("doc duoc %d/%d player", countOk, countAll))
+    return table.concat(lines, "\n")
+end
+
+--------------------------------------------------------------------------------
+-- UI PANEL: tab "Bounty Hunt"
+--------------------------------------------------------------------------------
+local function mkUI(tab, uilib)
+    if not tab then return end
+
+    local gbMain = tab:AddLeftGroupbox("Bounty / Honor")
+    local lblState = gbMain:AddLabel("Trang thai: tat")
+
+    gbMain:AddToggle("BH_Enable", {
+        Text = "Auto Bounty Hunt",
+        Default = false,
+        Callback = function(on)
+            if on then BH.start() else BH.stop() end
+        end,
+    })
+
+    gbMain:AddDropdown("BH_Mode", {
+        Text = "Che do",
+        Values = { "Bounty (Hai Tac / HT)", "Honor (Hai Quan / HQ)", "Auto: max ben nay -> doi ben kia" },
+        Default = 1,
+        Callback = function(v)
+            if v == "Honor (Hai Quan / HQ)" then
+                BH.Cfg.Mode = "Honor"
+                BH.State.Side = "Honor"
+            elseif string.find(v, "Auto", 1, true) then
+                BH.Cfg.Mode = "Auto"
+                BH.Cfg.AutoSwitch = true
+                BH.State.Side = "Bounty"
+                BH.Cfg.Mode = "Bounty"
             else
-                return #u38_v15 .. " Banana Users"
+                BH.Cfg.Mode = "Bounty"
+                BH.Cfg.AutoSwitch = false
+                BH.State.Side = "Bounty"
             end
-        end
-        u38_v3.Name = "Banana Bounty UI"
-        u38_v3.Parent = game:GetService("CoreGui")
-        u38_v3.Enabled = true
-        u38_v3.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-        v4.Name = "NameHub"
-        v4.Parent = u38_v3
-        v4.AnchorPoint = Vector2.new(0.5, 0.5)
-        v4.Position = UDim2.new(0.5, 0, 0.3, 0)
-        v4.Size = UDim2.new(1, 0, 0, 80)
-        v4.BackgroundTransparency = 0.999
-        v4.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        v4.BorderColor3 = Color3.fromRGB(0, 0, 0)
-        v4.BorderSizePixel = 0
-        v4.Font = Enum.Font.FredokaOne
-        v4.Text = "Banana Cat Hub"
-        v4.TextColor3 = Color3.fromRGB(255, 206, 115)
-        v4.TextSize = 50
-        v5.Parent = v4
-        v5.Color = Color3.fromRGB(0, 0, 0)
-        v5.Thickness = 1
-        u38_v17 = function(p1)
-            local v2 = tostring(p1)
-            local v3 = #v2 % 3
-            if v3 == 0 then
-                v3 = 3
-            end
-            local v4 = v2:sub(1, v3)
-            for v8 = v3 + 1, #v2, 3 do
-                v4 = v4 .. "," .. v2:sub(v8, v8 + 2)
-            end
-            return v4
-        end
-        u38_v9.Name = "Bounty"
-        u38_v9.Parent = u38_v3
-        u38_v9.AnchorPoint = Vector2.new(0.5, 0.5)
-        u38_v9.Position = UDim2.new(0.5, 0, 0.5, 0)
-        u38_v9.Size = UDim2.new(0, 200, 0, 30)
-        u38_v9.BackgroundTransparency = 0.999
-        u38_v9.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        u38_v9.BorderColor3 = Color3.fromRGB(0, 0, 0)
-        u38_v9.BorderSizePixel = 0
-        u38_v9.Font = Enum.Font.FredokaOne
-        u38_v9.Text = "Bounty: " .. u38_v17(game:GetService("Players").LocalPlayer.leaderstats["Bounty/Honor"].Value)
-        u38_v9.TextColor3 = Color3.fromRGB(255, 255, 255)
-        u38_v9.TextSize = 20
-        v8.Parent = u38_v9
-        v8.Color = Color3.fromRGB(0, 0, 0)
-        v8.Thickness = 1
-        u38_v11.Name = "Time"
-        u38_v11.Parent = u38_v3
-        u38_v11.AnchorPoint = Vector2.new(0.5, 0.5)
-        u38_v11.Position = UDim2.new(0.5, 0, 0.4, 0)
-        u38_v11.Size = UDim2.new(0, 200, 0, 30)
-        u38_v11.BackgroundTransparency = 0.999
-        u38_v11.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        u38_v11.BorderColor3 = Color3.fromRGB(0, 0, 0)
-        u38_v11.BorderSizePixel = 0
-        u38_v11.Font = Enum.Font.FredokaOne
-        u38_v11.Text = "0:0:0"
-        u38_v11.TextColor3 = Color3.fromRGB(255, 255, 255)
-        u38_v11.TextSize = 20
-        v10.Parent = u38_v11
-        v10.Color = Color3.fromRGB(0, 0, 0)
-        v10.Thickness = 1
-        u38_v13.Name = "Detect"
-        u38_v13.Parent = u38_v3
-        u38_v13.AnchorPoint = Vector2.new(0.5, 0.5)
-        u38_v13.Position = UDim2.new(0.5, 0, 0.6, 0)
-        u38_v13.Size = UDim2.new(0, 200, 0, 30)
-        u38_v13.BackgroundTransparency = 0.999
-        u38_v13.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        u38_v13.BorderColor3 = Color3.fromRGB(0, 0, 0)
-        u38_v13.BorderSizePixel = 0
-        u38_v13.Font = Enum.Font.FredokaOne
-        u38_v13.Text = "Detected: " .. chuoicon()
-        u38_v13.TextColor3 = Color3.fromRGB(255, 255, 255)
-        u38_v13.TextSize = 20
-        v12.Parent = u38_v13
-        v12.Color = Color3.fromRGB(0, 0, 0)
-        v12.Thickness = 1
-        u38_v7.Name = "status"
-        u38_v7.Parent = u38_v3
-        u38_v7.AnchorPoint = Vector2.new(0.5, 0.5)
-        u38_v7.Position = UDim2.new(0.51, 0, 0.7, 0)
-        u38_v7.Size = UDim2.new(0, 200, 0, 30)
-        u38_v7.BackgroundTransparency = 0.999
-        u38_v7.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        u38_v7.BorderColor3 = Color3.fromRGB(0, 0, 0)
-        u38_v7.BorderSizePixel = 0
-        u38_v7.Font = Enum.Font.FredokaOne
-        u38_v7.Text = "Status: Killing Player (Player Name)"
-        u38_v7.TextColor3 = Color3.fromRGB(255, 255, 255)
-        u38_v7.TextSize = 20
-        v6.Parent = u38_v7
-        v6.Color = Color3.fromRGB(0, 0, 0)
-        v6.Thickness = 1
-        u38_v18 = Instance.new("BlurEffect")
-        u38_v18.Name = "Blur"
-        u38_v18.Parent = game.Lighting
-        u38_v18.Size = 20
-        u38_v18.Enabled = false
-        spawn(function()
-            local v1, v3, v4
-            while wait() do
-                v1 = game.Workspace.DistributedGameTime
-                v3 = math.floor(v1 / 60 % 60)
-                v4 = math.floor(v1 / 3600)
-                u38_v11.Text = "Time : " .. v4 .. "h" .. v3 .. "m" .. math.floor(v1 % 60) .. "s"
-                u38_v9.Text = "Bounty: " .. u38_v17(game:GetService("Players").LocalPlayer.leaderstats["Bounty/Honor"].Value)
-                u38_v13.Text = "Detected: " .. chuoicon()
-            end
-        end)
-        v19 = {}
-        v19[1] = "bocanhet164"
-        v19[2] = "Phapsutrungquoc"
-        u38_v20 = function(p1)
-            if not p1 then
-                p1 = ""
-            end
-            if p1 ~= "" then
-                u38_v3.Enabled = true
-                u38_v18.Enabled = false
-                u38_v7.Text = "Status: Player Target ( " .. p1 .. " ) "
-            else
-                u38_v3.Enabled = false
-                u38_v18.Enabled = false
-            end
-        end
-        v21 = Instance.new("TextButton")
-        v21.Name = "SkipPlayer"
-        v21.Parent = game:GetService("Players").LocalPlayer.PlayerGui.Main
-        v21.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        v21.Position = UDim2.new(0.45, 0, 0, 10)
-        v21.Size = UDim2.new(0, 200, 0, 50)
-        v21.Font = Enum.Font.SourceSans
-        v21.Text = "Skip Player"
-        v21.TextColor3 = Color3.fromRGB(0, 0, 0)
-        v21.TextScaled = true
-        v21.TextSize = 14
-        v21.TextWrapped = true
-        v21.MouseButton1Click:Connect(function()
-            getgenv().SkipPlayer = true
-            wait(0.1)
-            getgenv().SkipPlayer = false
-        end)
-        platform = Instance.new("Part")
-        platform.Name = "WaterWalk"
-        platform.Size = Vector3.new(math.huge, 1, math.huge)
-        platform.Transparency = 1
-        platform.Anchored = true
-        platform.Parent = game.workspace
-        spawn(function()
-            while wait() do
-                pcall(function()
-                    platform.CanCollide = true
-                    local v3 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position.X
-                    local v4 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position.Y * 0 - 5
-                    platform.Position = Vector3.new(v3, v4, game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position.Z)
-                end)
-            end
-        end)
-        LocalPlayer = game.Players.LocalPlayer
-        v23 = require(game:GetService("ReplicatedStorage").Util.BodyMover)
-        u38_v24 = getupvalues(v23.new)[4].Create
-        v25 = getupvalues(v23.new)[4]
-        v25.Create = function(p1, p2, p3)
-            p3.Duration = 0
-            return u38_v24(p1, p2, p3)
-        end
-        StoreFruit = function(p1)
-            local v5, v7, v9
-            for v3, v4 in pairs(p1:GetChildren()) do
-                if string.find(v4.Name, "Fruit") and not v4:FindFirstChild("Ignored") then
-                    v5 = string.gsub(v4.Name, " Fruit", "")
-                    v9 = string.gsub(v4.Name, " Fruit", "-" .. v5)
-                    v7 = game:GetService("ReplicatedStorage").Remotes.CommF_
-                    v7:InvokeServer("StoreFruit", v9, p1:FindFirstChild(v4.Name))
-                    Instance.new("IntValue", v4).Name = "Ignored"
-                end
-            end
-        end
-        if getgenv().Setting.Misc.AutoBuyRandomandStoreFruit then
-            game.ReplicatedStorage.Remotes.CommF_:InvokeServer("Cousin", "Buy")
-            StoreFruit(LocalPlayer.Backpack)
-            StoreFruit(LocalPlayer.Character)
-        end
-        spawn(function()
-            while wait() do
-                pcall(function()
-                    if getgenv().Setting.Misc.AutoBuySurprise then
-                        game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Bones", "Buy", 1, 1)
-                    end
-                end)
-            end
-        end);
-        (function() -- [LPH_NO_VIRTUALIZE: RemoteEvent Aimbot Hook]
-            local mt = getrawmetatable(game)
-            local old_namecall = mt.__namecall
-            setreadonly(mt, false)
-            mt.__namecall = newcclosure(function(self, ...)
-                local method = getnamecallmethod()
-                local args = { ... }
-                if method == "FireServer" and self.Name == "RemoteEvent" and getgenv().CFrameAimbot and getgenv().CanuseskillMacro and tostring(getgenv().CFrameAimbot.Position.X) ~= "nan" then
-                    if #args == 1 and typeof(args[1]) == "Vector3" then
-                        args[1] = getgenv().CFrameAimbot.Position
-                    end
-                    if #args == 1 and typeof(args[1]) == "CFrame" then
-                        args[1] = getgenv().CFrameAimbot
-                    end
-                end
-                return old_namecall(self, unpack(args))
-            end)
-            setreadonly(mt, true)
-        end)()
-        getgenv().CountHit = 0
-        v25, v26 = game.ReplicatedStorage.Remotes.CommF_:InvokeServer("GetUnlockables")
-        v27 = {}
-        u38_v28 = {}
-        u38_v29 = {}
-        if game.PlaceId ~= 7449423635 then
-            if game.PlaceId ~= 4442272183 then
-                u38_v29 = {
-                    Jungle = CFrame.new(-1352.59045, 122.948624, -113.580696, 0.702358246, 7.81479841e-08, 0.711823642, 2.63265312e-11, 1, -1.09811573e-07, -0.711823642, 7.71457991e-08, 0.702358246),
-                    ["Pirate Village"] = CFrame.new(-800.602356, 25.2119846, 4110.64111, 0.775123894, 7.56810081e-08, -0.631809294, -1.84923685e-08, 1, 9.70975478e-08, 0.631809294, -6.35789803e-08, 0.775123894),
-                    Underwater = CFrame.new(61158.2695, 18.852869, 1369.70386, -0.329906553, 1.23319921e-07, -0.944013596, 5.6667556e-08, 1, 1.10829887e-07, 0.944013596, -1.69314376e-08, -0.329906553),
-                    ["Starter Marine"] = CFrame.new(-3105.05518, 209.193359, 2105.82422, -0.90629667, 0, 0.422642112, 0, 1, 0, -0.422642112, 0, -0.90629667),
-                    Desert = CFrame.new(1326.20837, 89.4871674, 4508.68311, -0.974366426, 0, 0.224966913, 0, 1, 0, -0.224966913, 0, -0.974366426),
-                    Fountain = CFrame.new(5424.72217, 429.33963, 4410.63721, -0.955808461, 5.38998901e-10, -0.293990165, -4.93329717e-11, 1, 1.99378025e-09, 0.293990165, 1.92017535e-09, -0.955808461),
-                    Colosseum = CFrame.new(-2149.76074, 134.975784, -3016.86011, -0.80760783, -6.95007074e-08, 0.589719892, -8.26718534e-08, 1, 4.63656447e-09, -0.589719892, -4.50087114e-08, -0.80760783),
-                    ["Middle Town"] = CFrame.new(-712.195251, 9.13201523, 1572.94275, 0.241209447, -2.90473405e-08, 0.970473051, -4.48215687e-09, 1, 3.10451469e-08, -0.970473051, -1.18381953e-08, 0.241209447),
-                    ["Upper Sky"] = CFrame.new(-7936.91943, 5787.26318, -1984.05786, 0.767829299, -3.02630077e-09, -0.640654504, 5.54100232e-08, 1, 6.16855687e-08, 0.640654504, -8.28626696e-08, 0.767829299),
-                    Sky = CFrame.new(-4816.1626, 717.642273, -2654.36304, -0.890268147, -3.26300409e-08, 0.455436736, -5.39368266e-08, 1, -3.37877886e-08, -0.455436736, -5.46450032e-08, -0.890268147),
-                    ["Starter Island"] = CFrame.new(1034.49548, 105.151573, 1270.51453, 0.976714075, 3.61518548e-09, 0.214545056, 6.83312695e-09, 1, -4.79582098e-08, -0.214545056, 4.83074736e-08, 0.976714075),
-                    Volcano = CFrame.new(-5524.93506, 61.8017693, 8586.77734, -0.850973129, -3.50060319e-08, 0.525209248, -6.43334133e-08, 1, -3.75849751e-08, -0.525209248, -6.5772312e-08, -0.850973129),
-                    Prison = CFrame.new(5277.41699, 161.795837, 852.167297, -0.735795438, -2.21320509e-08, -0.677203894, -6.60348265e-09, 1, -2.55067043e-08, 0.677203894, -1.42958125e-08, -0.735795438),
-                    ["Marine Fortress"] = CFrame.new(-5195.10205, 279.622986, 4385.65527, -0.173624292, 1.37113332e-09, 0.984811962, -4.14401624e-09, 1, -2.12287765e-09, -0.984811962, -4.44965975e-09, -0.173624292),
-                    Snow = CFrame.new(1408.40247, 37.3303413, -1324.09668, 0.173624352, 0, -0.984811962, 0, 1, 0, 0.984811962, 0, 0.173624352)
-                }
-            else
-                u38_v29 = {
-                    ["Haunted Ship"] = CFrame.new(932.23645, 125.0392, 32876.9492, 0.392431974, 8.54620197e-08, 0.919781029, -5.87693485e-08, 1, -6.78411993e-08, -0.919781029, -2.74318754e-08, 0.392431974),
-                    ["Dark Arena"] = CFrame.new(3948, 13.3314304, -3484.26294, 1, 0, 0, 0, 1, 0, 0, 0, 1),
-                    ["Docks 2"] = CFrame.new(-14.2150011, 39.258812, 2702.38281, 0.977398276, -3.17273035e-08, 0.211406365, 8.55505178e-09, 1, 1.10524631e-07, -0.211406365, -1.06217989e-07, 0.977398276),
-                    Skull = CFrame.new(-2942.54736, 115.82724, -9994.38965, 0.697207928, 2.85805761e-08, -0.716868997, -1.12440874e-08, 1, 2.89329147e-08, 0.716868997, -1.21117196e-08, 0.697207928),
-                    Doghouse = CFrame.new(-1984, 125.47541, -82, -0.457485288, -7.76276678e-08, 0.889217198, -2.99653458e-08, 1, 7.18822832e-08, -0.889217198, 6.2393859e-09, -0.457485288),
-                    Lava = CFrame.new(-5286.77002, 7.06414938, -5621.10449, 0.416640848, -5.50371926e-09, 0.909071207, 5.47764181e-08, 1, -1.90506242e-08, -0.909071207, 5.77329331e-08, 0.416640848),
-                    Raid = CFrame.new(-6503, 249.513733, -4506.96045, 1, 0, 0, 0, 1, 0, 0, 0, 1),
-                    Snow = CFrame.new(1210.2467, 429.404022, -4667.70752, 0.998627245, -2.70312906e-13, -0.0523794815, 2.76586154e-13, 1, 1.12516977e-13, 0.0523794815, -1.2684996e-13, 0.998627245),
-                    Colosseum = CFrame.new(-1836, 44.2742538, 1628.93152, 1, 0, 0, 0, 1, 0, 0, 0, 1),
-                    Graveyard = CFrame.new(-5706.10693, 126.014069, -771.325684, -0.686501205, -6.81323487e-09, -0.727128625, 7.31952667e-08, 1, -7.84756224e-08, 0.727128625, -1.07095985e-07, -0.686501205),
-                    Lab = CFrame.new(-5525.88525, 321.11731, -5933.68848, 0.51520735, 3.36573471e-08, -0.857065558, 6.23328518e-08, 1, 7.67405623e-08, 0.857065558, -9.29606472e-08, 0.51520735),
-                    Mansion = CFrame.new(-490.597809, 337.689362, 583.699768, 0.999844968, 1.53724571e-08, -0.0176084712, -1.40418335e-08, 1, 7.56908918e-08, 0.0176084712, -7.54318989e-08, 0.999844968),
-                    ["Docks 4"] = CFrame.new(-5798.11182, 1.29684877, -5009.55566, -0.99995327, -1.18751284e-08, 0.00966795254, -1.16358878e-08, 1, 2.48020147e-08, -0.00966795254, 2.46883616e-08, -0.99995327),
-                    Remote = CFrame.new(4761.58984, 8.44206429, 2915.11182, -0.681973696, 1.50954182e-08, 0.731376648, 1.50955266e-08, 1, -6.56387655e-09, -0.731376648, 6.56412436e-09, -0.681973696),
-                    ["Docks 1"] = CFrame.new(-923, 9.34216881, 1803.43799, 1, 0, 0, 0, 1, 0, 0, 0, 1),
-                    ["Winter Castle"] = CFrame.new(5535.0376, 48.5796394, -6375.84961, 0.866007268, 0, 0.500031412, 0, 1, 0, -0.500031412, 0, 0.866007268),
-                    Cafe = CFrame.new(-386.327789, 73.0021667, 344.19931, 0.938858271, 1.26722133e-09, 0.344303817, 2.56867807e-08, 1, -7.37240384e-08, -0.344303817, 7.80604807e-08, 0.938858271),
-                    ["Docks 3"] = CFrame.new(-1944, 7.49129057, -2609.80005, 1, 0, 0, 0, 1, 0, 0, 0, 1)
-                }
-            end
-        else
-            u38_v29 = {
-                ["Cake Land"] = CFrame.new(-2100.75439453125, 69.97599029541016, -12128.2734375),
-                ["Chocolate Land"] = CFrame.new(380.7391357421875, 126.5848388671875, -12726.15625),
-                ["Great Tree"] = CFrame.new(4346.9267578125, 565.8005981445312, -6167.05517578125),
-                ["Haunted Castle"] = CFrame.new(-9513.466796875, 142.09776306152344, 5528.83740234375),
-                ["Hydra Arena"] = CFrame.new(5022.86181640625, 161.93438720703125, -2007.593505859375),
-                ["Hydra Town"] = CFrame.new(5288.5595703125, 1005.3466796875, 393.76104736328125),
-                ["Ice Cream Land"] = CFrame.new(-916.083251953125, 56.24372482299805, -10858.40234375),
-                ["Peanut Land"] = CFrame.new(-2039.6019287109375, 9.671536445617676, -9947.759765625),
-                Port = CFrame.new(-340.8928527832031, 20.60409164428711, 5549.79638671875),
-                ["Sea Castle"] = CFrame.new(-5505.6455078125, 313.7619323730469, -2863.734619140625),
-                ["Tiki Outpost"] = CFrame.new(-16455.287109375, 527.746826171875, 436.1092834472656),
-                ["Turtle Center"] = CFrame.new(-12008.818359375, 332.0882263183594, -9180.6552734375),
-                ["Turtle Entrance"] = CFrame.new(-10163.791015625, 332.12762451171875, -8320.998046875),
-                ["Turtle Mansion"] = CFrame.new(-12539.9248046875, 332.98382568359375, -7817.61181640625),
-                ["Turtle Mountain"] = CFrame.new(-12856.5419921875, 844.731689453125, -10720.9912109375)
-            }
-        end
-        skillCPortal = function()
-            local v2
-            if not game:GetService("Players").LocalPlayer.PlayerGui.Main.Skills:FindFirstChild("Portal-Portal") then
-                v2 = game.Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-                v2:EquipTool(game.Players.LocalPlayer.Backpack:FindFirstChild("Portal-Portal"))
-            end
-            local v1 = game:GetService("Players").LocalPlayer.PlayerGui.Main.Skills
-            v1 = v1[game:GetService("Players").LocalPlayer.Data.DevilFruit.Value].C
-            if v1:IsA("Frame") and v1.Name == "C" then
-                if v1.Name == "Template" or v1.Title.TextColor3 ~= Color3.new(1, 1, 1) then
-                    if v1.Cooldown.Size == UDim2.new(1, 0, 1, -1) then
-                        return v1.Name
-                    end
-                elseif v1.Cooldown.Size == UDim2.new(0, 0, 1, -1) or v1.Cooldown.Size == UDim2.new(1, 0, 1, -1) then
-                    return v1.Name
-                end
-            end
-        end
-        PortalTo = function(p1)
-            local v2, v3, v5
-            if game.Players.LocalPlayer.Data.DevilFruit.Value == "Portal-Portal" then
-                v3 = game.Players.LocalPlayer.Character:FindFirstChild("Portal-Portal")
-                if not v3 then
-                    v3 = game.Players.LocalPlayer.Backpack:FindFirstChild("Portal-Portal")
-                end
-                if v3.Level.Value >= 200 and skillCPortal() and game:GetService("Players").LocalPlayer.PlayerGui.Main:FindFirstChild("Gateway") then
-                    repeat
-                        task.wait()
-                        if not game:GetService("Players").LocalPlayer.PlayerGui.Main:FindFirstChild("Gateway").Visible then
-                            pcall(function()
-                                local v2 = game.Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-                                v2:EquipTool(game.Players.LocalPlayer.Backpack:FindFirstChild("Portal-Portal"))
-                            end)
-                            game:GetService("VirtualInputManager"):SendKeyEvent(true, "C", false, game)
-                            game:GetService("VirtualInputManager"):SendKeyEvent(false, "C", false, game)
-                            task.wait()
-                        end
-                    until game:GetService("Players").LocalPlayer.PlayerGui.Main:FindFirstChild("Gateway").Visible
-                    if game:GetService("Players").LocalPlayer.PlayerGui.Main:FindFirstChild("Gateway").Visible then
-                        v2 = getconnections
-                        if not v2 then
-                            v2 = get_signal_cons
-                        end
-                        v5 = game:GetService("Players").LocalPlayer.PlayerGui.Main.Gateway.Container.List.ScrollingFrame
-                        for v4, v5 in pairs(v2(v5[tostring(p1)].MouseButton1Click)) do
-                            v5.Function()
-                        end
-                    end
-                end
-            end
-        end
-        if v25.DefeatedIndraTrueForm and game.PlaceId == 7449423635 then
-            u38_v28["Caslte On The Sea"] = Vector3.new(-4967.6826171875, 314.88238525390625, -3157.098388671875)
-            u38_v28.Hydra = Vector3.new(5661.5302734375, 1013.4113159179688, -334.9619140625)
-            u38_v28.Mansion = Vector3.new(-12463.8740234375, 374.9144592285156, -7523.77392578125)
-        end
-        if game.PlaceId == 7449423635 then
-            u38_v28["Temple Clock"] = Vector3.new(28282.5703125, 14896.8505859375, 105.1042709350586)
-        end
-        if game.PlaceId == 4442272183 then
-            u38_v28["122"] = Vector3.new(923.21252441406, 126.9760055542, 32852.83203125)
-            u38_v28["3032"] = Vector3.new(-6508.5581054688, 89.034996032715, -132.83953857422)
-        end
-        if v25.FlamingoAccess and game.PlaceId == 4442272183 then
-            u38_v28.Mansion = Vector3.new(-288.46246337890625, 306.130615234375, 597.9988403320312)
-            u38_v28.Flamingo = Vector3.new(2284.912109375, 15.152046203613281, 905.48291015625)
-        end
-        if game.PlaceId == 2753915549 then
-            u38_v28 = {
-                ["1"] = Vector3.new(-7894.6201171875, 5545.49169921875, -380.2467346191406),
-                ["2"] = Vector3.new(-4607.82275390625, 872.5422973632812, -1667.556884765625),
-                ["3"] = Vector3.new(61163.8515625, 11.759522438049316, 1819.7841796875),
-                ["4"] = Vector3.new(3876.280517578125, 35.10614013671875, -1939.3201904296875)
-            }
-        end
-        spawn(function()
-            local v1 = {}
-            if game.PlaceId ~= 2753915549 then
-                if game.PlaceId == 4442272183 then
-                    v1 = {
-                        Workspace.Map.Dressrosa.FlamingoExit,
-                        Workspace.Map.Dressrosa.FlamingoEntrance,
-                        Workspace.Map.GhostShip.Teleport,
-                        Workspace.Map.GhostShipInterior.Teleport
-                    }
-                end
-            else
-                v1 = {
-                    Workspace.Map.SkyArea1.PathwayTemple.Entrance,
-                    Workspace.Map.TeleportSpawn.Entrance,
-                    Workspace.Map.TeleportSpawn.Exit,
-                    Workspace.Map.SkyArea2.PathwayHouse.Exit
-                }
-            end
-            repeat
-                task.wait()
-            until v1[1]
-            for v3, v4 in next, v1 do
-                for v6, v7 in pairs(getconnections(v4.Touched)) do
-                    print(v6, v7)
-                    v7:Disable()
-                end
-            end
-        end)
-        getgenv().IsPlayerDead = function()
-            if not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("Humanoid") or LocalPlayer.Character.Humanoid.Health == 0 then
-                return true
-            end
-        end
-        poscheckspawn = function(p1)
-            local v6
-            dist = 15000
-            local v2 = nil
-            for v4, v5 in next, game:GetService("Workspace")._WorldOrigin.PlayerSpawns.Pirates:GetChildren() do
-                if v5:IsA("Model") and v5:FindFirstChild("Part") then
-                    v6 = (v5.Part.Position - p1).magnitude
-                    if v6 < dist then
-                        dist = v6
-                        v2 = v5
-                    end
-                end
-            end
-            return v2
-        end
-        v31 = {}
-        v31[1] = "God's Chalice"
-        v31[2] = "Fist of Darkness"
-        v31[3] = "Sweet Chalice"
-        toTarget = function(p1, p2, p3, p4)
-            local v5, v6, v7, v8, v9, v10, v11, v12
-            if not getgenv().IsPlayerDead() and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-                v5 = game:service("TweenService")
-                v6 = TweenInfo.new((p2 - p1).Magnitude / 150, Enum.EasingStyle.Quad)
-                if game.PlaceId == 7449423635 and (p2 - Vector3.new(28609.392578125, 14896.533203125, 106.4216537475586)).Magnitude > 3000 then
-                    v9 = Vector3.new(28609.392578125, 14896.533203125, 106.4216537475586)
-                    if (v9 - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 3000 then
-                        v7 = getgenv()
-                        v10 = game:GetService("Players").LocalPlayer.Character:WaitForChild("HumanoidRootPart")
-                        v12 = Vector3.new(28609.392578125, 14896.533203125, 106.4216537475586)
-                        v12 = (v12 - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude / 150
-                        v11 = TweenInfo.new(v12, Enum.EasingStyle.Quad)
-                        v7.Tween = v5:Create(v10, v11, { CFrame = CFrame.new(28609.392578125, 14896.533203125, 106.4216537475586) })
-                        getgenv().noclip = true
-                        getgenv().Tween:Play()
-                        v7 = Vector3.new(28609.392578125, 14896.533203125, 106.4216537475586)
-                        if (v7 - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude >= 8 then
-                            game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):WaitForChild("CommF_"):InvokeServer("RaceV4Progress", "Check")
-                            game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):WaitForChild("CommF_"):InvokeServer("RaceV4Progress", "TeleportBack")
-                            if getgenv().Tween then
-                                getgenv().Tween:Pause()
-                                getgenv().Tween:Cancel()
-                            end
-                        end
-                        return
-                    end
-                end
-                if game.PlaceId == 2753915549 and (p2 - game:GetService("Workspace").Map.TeleportSpawn.EntrancePoint.Position).Magnitude > 3000 and (game:GetService("Workspace").Map.TeleportSpawn.EntrancePoint.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 3000 then
-                    v8 = game:GetService("ReplicatedStorage").Remotes.CommF_
-                    v8:InvokeServer("requestEntrance", Vector3.new(3864.6884765625, 6.736950397491455, -1926.214111328125))
-                    return
-                end
-                if game.PlaceId == 4442272183 and (p2 - game:GetService("Workspace").Map.GhostShipInterior.TeleportSpawn.Position).Magnitude > 3000 and (game:GetService("Workspace").Map.GhostShipInterior.TeleportSpawn.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 3000 then
-                    game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("requestEntrance", game:GetService("Workspace").Map.GhostShip.TeleportSpawn.Position)
-                    return
-                end
-                if u38_v28 then
-                    for v8, v9 in pairs(u38_v28) do
-                        if (p2 - v9).Magnitude <= 3000 and (p2 - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude >= 3000 then
-                            getgenv().noclip = true
-                            if getgenv().Tween then
-                                getgenv().Tween:Pause()
-                                getgenv().Tween:Cancel()
-                            end
-                            args = { "requestEntrance", v9 }
-                            v11 = game.ReplicatedStorage.Remotes.CommF_
-                            v11:InvokeServer(unpack(args))
-                            return
-                        end
-                    end
-                end
-                if u38_v29 and getgenv().Setting["Use Portal Teleport"] and game.Players.LocalPlayer.Data.DevilFruit.Value == "Portal-Portal" then
-                    v8 = game.Players.LocalPlayer.Character:FindFirstChild("Portal-Portal")
-                    if not v8 then
-                        v8 = game.Players.LocalPlayer.Backpack:FindFirstChild("Portal-Portal")
-                    end
-                    if v8.Level.Value >= 200 and skillCPortal() and game:GetService("Players").LocalPlayer.PlayerGui.Main:FindFirstChild("Gateway") then
-                        for v8, v9 in pairs(u38_v29) do
-                            if (p2 - v9.Position).Magnitude <= 3000 and (p2 - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude >= 3000 then
-                                getgenv().noclip = true
-                                if getgenv().Tween then
-                                    getgenv().Tween:Pause()
-                                    getgenv().Tween:Cancel()
-                                end
-                                PortalTo(v8)
-                                wait(2)
-                                return
-                            end
-                        end
-                    end
-                end
-                if game.PlaceId == 7449423635 and (Vector3.new(-1990.672607421875, 4532.9755859375, -14973.6748046875) - p2).Magnitude <= 1000 then
-                    v9 = Vector3.new(-1990.672607421875, 4532.9755859375, -14973.6748046875)
-                    if (v9 - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 1000 then
-                        v7 = getgenv()
-                        v10 = game:GetService("Players").LocalPlayer.Character:WaitForChild("HumanoidRootPart")
-                        v12 = (workspace.Map.CakeLoaf.BigMirror.Main.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude / 150
-                        v11 = TweenInfo.new(v12, Enum.EasingStyle.Quad)
-                        v7.Tween = v5:Create(v10, v11, { CFrame = workspace.Map.CakeLoaf.BigMirror.Main.CFrame })
-                        getgenv().noclip = true
-                        getgenv().Tween:Play()
-                        return
-                    end
-                end
-                if game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and LocalPlayer.Character.Humanoid.Health > 0 then
-                    v7 = TweenInfo.new((p2 - p1).Magnitude / 160, Enum.EasingStyle.Quad)
-                    v8 = Vector3.new(0, LocalPlayer.Character:FindFirstChild("HumanoidRootPart").Position.Y, 0)
-                    if (v8 - Vector3.new(0, -60, 0)).Magnitude <= 60 then
-                        LocalPlayer.Character.HumanoidRootPart.CFrame = LocalPlayer.Character.HumanoidRootPart.CFrame * CFrame.new(0, 20, 0)
-                    end
-                    getgenv().Tween = v5:Create(LocalPlayer.Character.HumanoidRootPart, v7, { CFrame = p3 })
-                    getgenv().Tween:Play()
-                    getgenv().noclip = true
-                end
-            end
-        end
-        CreateTweenFloat = function()
-            local v1
-            if not LocalPlayer.Character.HumanoidRootPart:FindFirstChild("EffectsSY") then
-                v1 = Instance.new("BodyVelocity")
-                v1.Parent = LocalPlayer.Character.HumanoidRootPart
-                v1.Name = "EffectsSY"
-                v1.MaxForce = Vector3.new(0, 100000, 0)
-                v1.Velocity = Vector3.new(0, 0, 0)
-            end
-        end
-        u38_v32 = game:GetService("Players").LocalPlayer
-        spawn(function()
-            game:GetService("RunService").RenderStepped:Connect(function()
-                if getgenv().noclip and u38_v32.Character:FindFirstChild("HumanoidRootPart") and u38_v32.Character:FindFirstChild("Humanoid") then
-                    for v2, v3 in next, u38_v32.Character:GetDescendants() do
-                        if (v3:IsA("Part") or v3:IsA("MeshPart")) and v3.CanCollide then
-                            v3.CanCollide = false
-                        end
-                    end
-                end
-            end)
-        end)
-        spawn(function()
-            game:GetService("RunService").RenderStepped:connect(function()
-                if getgenv().noclip and LocalPlayer.Character:FindFirstChild("Humanoid") and LocalPlayer.Character.Humanoid.Health ~= 0 then
-                    spawn(function()
-                        CreateTweenFloat()
-                    end)
-                end
-            end)
-        end)
-        checkattackplayuer = function(p1)
-            local v5
-            for v3, v4 in pairs(game.Players.LocalPlayer.PlayerGui.Notifications:GetDescendants()) do
-                if v4:IsA("TextLabel") and string.find(v4.Text, "attack") and not v4:FindFirstChild(p1.Name) then
-                    v5 = Instance.new("TextBox")
-                    v5.Parent = v4.Parent
-                    v5.Name = p1.Name
-                    v4:Destroy()
-                    return true
-                end
-            end
-        end
-        getgenv().numberMacro = 1
-        Checkcdskill = function(p1, p2)
-            for v4, v5 in next, game:GetService("Players").LocalPlayer.PlayerGui.Main.Skills[p1]:GetChildren() do
-                if v5:IsA("Frame") and not ((v5.Name == "Template" or v5.Name ~= p2 or v5.Title.TextColor3 ~= Color3.new(1, 1, 1) or v5.Cooldown.Size ~= UDim2.new(0, 0, 1, -1)) and v5.Cooldown.Size ~= UDim2.new(1, 0, 1, -1)) then
-                    return v5.Name
-                end
-            end
-        end
-        NameWeapon = function(p1)
-            local v2 = nil
-            for v4, v5 in next, game.Players.LocalPlayer.Backpack:GetChildren() do
-                if v5:IsA("Tool") and v5.ToolTip == p1 then
-                    v2 = v5.Name
-                end
-            end
-            for v4, v5 in next, game.Players.LocalPlayer.Character:GetChildren() do
-                if v5:IsA("Tool") and v5.ToolTip == p1 then
-                    v2 = v5.Name
-                end
-            end
-            return v2
-        end
-        equipwp = function(p1)
-            local v3, v5
-            if p1 and NameWeapon(p1) then
-                v3 = game.Players.LocalPlayer.Character
-                if not v3:FindFirstChild(NameWeapon(p1)) then
-                    v5 = game.Players.LocalPlayer.Backpack
-                    v3 = game.Players.LocalPlayer.Character.Humanoid
-                    v3:EquipTool(v5:FindFirstChild(NameWeapon(p1)))
-                end
-            end
-        end
-        checkskill = function(p1, p2)
-            local v4 = game:GetService("Players").LocalPlayer.PlayerGui.Main.Skills
-            for v4, v5 in next, v4[NameWeapon(p2)]:GetChildren() do
-                repeat
-                    if v5:IsA("Frame") and v5.Name == p1 then
-                        if v5.Name ~= "Template" and v5.Title.TextColor3 == Color3.new(1, 1, 1) and v5.Cooldown.Size ~= UDim2.new(0, 0, 1, -1) and v5.Cooldown.Size ~= UDim2.new(1, 0, 1, -1) then
-                            break
-                        end
-                        return v5.Name
-                    end
-                until true
-            end
-        end
-        getSkill = function()
-            local v11, v13
-            local v1 = math.huge
-            local v2 = nil
-            local v3 = nil
-            local v4 = nil
-            for v6, v7 in next, Setting.Weapons do
-                if v7.Enable then
-                    for v9, v10 in next, v7.Skills do
-                        if v10.Enable and v10.Number == numberMacro then
-                            v11 = v10.Number
-                            v13 = LocalPlayer.PlayerGui.Main.Skills
-                            if not v13:FindFirstChild(NameWeapon(v6)) then
-                                equipwp(v6)
-                            end
-                            v13 = NameWeapon(v6)
-                            if Checkcdskill(v13, v9) then
-                                v1 = v11
-                                v2 = v6
-                                v3 = v10.HoldTime
-                                v4 = v9
-                            end
-                        end
-                    end
-                end
-            end
-            return v1, v2, v3, v4
-        end
-        getgenv().getHighestNumber = function()
-            local v8
-            local v1 = 0
-            for v3, v4 in next, Setting.Weapons do
-                if v4.Enable then
-                    for v6, v7 in next, v4.Skills do
-                        if v7.Enable then
-                            v8 = v7.Number
-                            if v1 < v8 then
-                                v1 = v8
-                            end
-                        end
-                    end
-                end
-            end
-            return v1
-        end
-        if getgenv().Setting["Equip Weapon"] and getgenv().Setting["Equip Weapon"].Enabled then
-            for u38_v35, u38_v36 in next, getgenv().Setting["Equip Weapon"] do
-                if u38_v35 ~= "Enabled" and u38_v36.Enabled then
-                    v37 = NameWeapon(u38_v35)
-                    if v37 ~= u38_v36["Name Weapon"] then
-                        print("Load Weapon " .. u38_v36["Name Weapon"])
-                        if u38_v35 ~= "Melee" then
-                            u38_v39 = game:GetService("ReplicatedStorage").Remotes.CommF_
-                            u38_v39:InvokeServer(unpack({ [1] = "LoadItem", [2] = u38_v36["Name Weapon"] }))
-                        else
-                            v37 = string.gsub(u38_v36["Name Weapon"], " ", "")
-                            game.ReplicatedStorage.Remotes.CommF_:InvokeServer("Buy" .. v37)
-                        end
-                        wait(0.5)
-                    end
-                end
-            end
-        end
-        u38_v34 = getgenv().Setting["Ignore Devil Fruit"]
-        if not u38_v34 then
-            u38_v34 = {}
-        end
-        getgenv().SpamGun = function(p1)
-            local v2 = require(game:GetService("ReplicatedStorage").Controllers.CombatController)
-            local v3 = getupvalues(v2.Attack)[9]
-            local v4 = debug.getupvalue(v3, 15)
-            local v5 = debug.getupvalue(v3, 13)
-            local u29_v6 = debug.getupvalue(v3, 16)
-            local u29_v7 = debug.getupvalue(v3, 17)
-            local u29_v8 = debug.getupvalue(v3, 14)
-            local u29_v9 = debug.getupvalue(v3, 12)
-            local v10 = debug.getupvalue(v3, 18)
-            local u29_v11 = u29_v9 * v5
-            local u29_v12 = (u29_v8 * v5 + u29_v9 * v4) % u29_v6
-            u29_v12 = (u29_v12 * u29_v6 + u29_v11) % u29_v7
-            u29_v8 = math.floor(u29_v12 / u29_v6)
-            u29_v9 = u29_v12 - u29_v8 * u29_v6
-            v10 = v10 + 1
-            debug.setupvalue(v3, 15, v4)
-            debug.setupvalue(v3, 13, v5)
-            debug.setupvalue(v3, 16, u29_v6)
-            debug.setupvalue(v3, 17, u29_v7)
-            debug.setupvalue(v3, 14, u29_v8)
-            debug.setupvalue(v3, 12, u29_v9)
-            debug.setupvalue(v3, 18, v10)
-            local v16 = math.floor(u29_v12 / u29_v7 * 16777215)
-            game.ReplicatedStorage.Remotes.Validator2:FireServer(v16, v10)
-            v16 = game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RE/ShootGunEvent")
-            v16:FireServer(unpack({ [1] = p1.Position, [2] = { [1] = p1 } }))
-        end
-        checkraidbounty = function(p1)
-            for v3, v4 in pairs(game.Workspace._WorldOrigin.Locations:GetChildren()) do
-                if string.find(v4.Name, "Island") and game.Workspace._WorldOrigin.Locations:FindFirstChild(v4.Name) and (v4.Position - p1.HumanoidRootPart.Position).Magnitude <= 1000 then
-                    return true
-                end
-            end
-            return false
-        end
-        checksafezone = function(p1)
-            for v3, v4 in pairs(game:GetService("Workspace")._WorldOrigin.SafeZones:GetChildren()) do
-                if v4:IsA("Part") and (v4.Position - p1.HumanoidRootPart.Position).magnitude <= 400 and p1.Humanoid.Health / p1.Humanoid.MaxHealth >= 0.9 then
-                    return true
-                end
-            end
-            return false
-        end
-        getgenv().tableblacklistplayer = {}
-        ClosestPlayerFarmBounty = function()
-            local v6, v10
-            local v1 = 25000
-            local v2 = nil
-            for v4, v5 in pairs(game:GetService("Workspace").Characters:GetChildren()) do
-                if v5:IsA("Model") and v5.Name ~= LocalPlayer.Name and not table.find(getgenv().tableblacklistplayer, v5.Name) and game.Players:FindFirstChild(v5.Name) and not table.find(u38_v34, game:GetService("Players")[v5.Name].Data.DevilFruit.Value) then
-                    if game.Players.LocalPlayer.Team == game.Teams.Marines then
-                        v10 = game.Players[v5.Name].Team
-                    end
-                    v6 = (v5.HumanoidRootPart.Position - game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position).magnitude
-                    if v6 < v1 then
-                        v1 = v6
-                        v2 = v5
-                    end
-                end
-            end
-            return v2
-        end
-        skillused = function(p1, p2)
-            local v4 = game:GetService("Players").LocalPlayer.PlayerGui.Main.Skills
-            for v4, v5 in next, v4[NameWeapon(p2)]:GetChildren() do
-                if v5:IsA("Frame") and v5.Name == p1 and v5.Name ~= "Template" and v5.Cooldown.Size == UDim2.new(1, 0, 1, -1) then
-                    return v5.Name
-                end
-            end
-        end
-        checkskillRandom = function(p1)
-            local v3 = game:GetService("Players").LocalPlayer.PlayerGui.Main.Skills
-            for v3, v4 in next, v3[NameWeapon(p1)]:GetChildren() do
-                repeat
-                    if v4:IsA("Frame") and getgenv().Setting.Weapons[p1].Skills[v4.Name] and getgenv().Setting.Weapons[p1].Skills[v4.Name].Enable then
-                        if v4.Name ~= "Template" and v4.Title.TextColor3 == Color3.new(1, 1, 1) and v4.Cooldown.Size ~= UDim2.new(0, 0, 1, -1) and v4.Cooldown.Size ~= UDim2.new(1, 0, 1, -1) then
-                            break
-                        end
-                        return v4.Name
-                    end
-                until true
-            end
-        end
-        getgenv().Checkcdallskill = function(p1)
-            local v10
-            local v2 = 0
-            for v4, v5 in next, Setting.Weapons do
-                if v5.Enable then
-                    for v7, v8 in next, v5.Skills do
-                        if v8.Enable then
-                            v10 = LocalPlayer.PlayerGui.Main.Skills
-                            if not v10:FindFirstChild(NameWeapon(v4)) then
-                                equipwp(v4)
-                                return v2
-                            end
-                            v10 = NameWeapon(v4)
-                            if Checkcdskill(v10, v7) then
-                                if not getgenv().Setting["Method Use Skill"]["Use Number"] or (not getgenv().Setting["Use random skill if player target low health"].Enabled or getgenv().Setting["Use random skill if player target low health"]["Low Health"] > p1.Humanoid.Health) and getgenv().Setting["Use random skill if player target low health"].Enabled then
-                                    return v4, v7
-                                end
-                                v2 = v2 + 1
-                            end
-                        end
-                    end
-                end
-            end
-            return v2
-        end
-        SpamRandomSkill = function(p1)
-            local v4, v5
-            local v2, v3 = Checkcdallskill(p1)
-            if not v2 or not v3 then
-                getgenv().CanuseskillMacro = false
-            else
-                getgenv().CanuseskillMacro = true
-                if LocalPlayer:DistanceFromCharacter(p1.HumanoidRootPart.Position) <= 100 then
-                    equipwp(v2)
-                    v4 = checkskill(v3, v2)
-                    if v4 then
-                        wait(0.1)
-                        game:GetService("VirtualInputManager"):SendKeyEvent(true, v4, false, game)
-                        v5 = tick()
-                        repeat
-                            wait()
-                        until getgenv().Setting.Weapons[v2].Skills[v4].HoldTime + 0.11 <= tick() - v5
-                        game:GetService("VirtualInputManager"):SendKeyEvent(false, v4, false, game)
-                    end
-                end
-            end
-        end
-        getgenv().CanuseskillMacro = true
-        UseMacro = function(p1)
-            local v6, v7
-            if LocalPlayer.Character:FindFirstChild("Humanoid") and LocalPlayer.Character.Humanoid.Health <= 0 then
-                numberMacro = 1
-            end
-            local v2, v3, v4, v5 = getSkill()
-            print(v2, v3, v4, v5)
-            if not v2 or not v3 or not v4 or not v5 then
-                if getHighestNumber() > numberMacro then
-                    getgenv().CanuseskillMacro = false
+        end,
+    })
+
+    gbMain:AddDropdown("BH_Team", {
+        Text = "Loc team muc tieu",
+        Values = { "Khac team (an toan)", "Chi Marine (HQ)", "Chi Pirate (HT)", "Ca 2 team" },
+        Default = 1,
+        Callback = function(v)
+            if v == "Chi Marine (HQ)" then BH.Cfg.TeamFilter = "Marine"
+            elseif v == "Chi Pirate (HT)" then BH.Cfg.TeamFilter = "Pirate"
+            elseif v == "Ca 2 team" then BH.Cfg.TeamFilter = "Both"
+            else BH.Cfg.TeamFilter = "Other" end
+        end,
+    })
+
+    gbMain:AddSlider({
+        Text = "Level toi thieu",
+        Min = 0, Max = 2700, Default = 2550, Rounding = 0,
+        Callback = function(v) BH.Cfg.LevelMin = tonumber(v) or 2550 end,
+    })
+
+    gbMain:AddSlider({
+        Text = "Bounty toi thieu (K)",
+        Min = 0, Max = 5000, Default = 1500, Rounding = 0,
+        Callback = function(v) BH.Cfg.BountyMin = (tonumber(v) or 1500) * 1000 end,
+    })
+
+    gbMain:AddSlider({
+        Text = "Khoang cach toi da (stud)",
+        Min = 200, Max = 6000, Default = 3000, Rounding = 0,
+        Callback = function(v) BH.Cfg.MaxDist = tonumber(v) or 3000 end,
+    })
+
+    gbMain:AddSlider({
+        Text = "Timeout moi muc tieu (giay)",
+        Min = 5, Max = 60, Default = 18, Rounding = 0,
+        Callback = function(v) BH.Cfg.Timeout = tonumber(v) or 18 end,
+    })
+
+    gbMain:AddSlider({
+        Text = "Auto doi ben khi dat (M)",
+        Min = 1, Max = 50, Default = 30, Rounding = 0,
+        Callback = function(v)
+            BH.Cfg.MaxStatM = tonumber(v) or 30
+            BH.Cfg.AutoSwitch = true
+        end,
+    })
+
+    gbMain:AddToggle("BH_NeedStat", {
+        Text = "Chi danh khi doc duoc bounty",
+        Default = false,
+        Callback = function(on) BH.Cfg.NeedStatRead = on end,
+    })
+
+    local gbCombat = tab:AddLeftGroupbox("Combat")
+
+    gbCombat:AddToggle("BH_Melee", {
+        Text = "Dung Melee", Default = true,
+        Callback = function(on) BH.Cfg.UseMelee = on end,
+    })
+    gbCombat:AddToggle("BH_FruitM1", {
+        Text = "Fruit M1 (danh thuong)", Default = true,
+        Callback = function(on) BH.Cfg.UseFruitM1 = on end,
+    })
+    gbCombat:AddToggle("BH_FruitSkill", {
+        Text = "Fruit Skills (Z X C V)", Default = true,
+        Callback = function(on) BH.Cfg.UseFruitSkill = on end,
+    })
+    gbCombat:AddToggle("BH_Sword", {
+        Text = "Dung Sword", Default = false,
+        Callback = function(on) BH.Cfg.UseSword = on end,
+    })
+    gbCombat:AddToggle("BH_Gun", {
+        Text = "Dung Gun", Default = false,
+        Callback = function(on) BH.Cfg.UseGun = on end,
+    })
+
+    gbCombat:AddDropdown("BH_SkillOrder", {
+        Text = "Thu tu skill",
+        Values = { "Z-X-C-V", "Z-C-X-V", "X-Z-C-V", "Random" },
+        Default = 1,
+        Callback = function(v) BH.Cfg.SkillOrder = v end,
+    })
+
+    gbCombat:AddSlider({
+        Text = "Delay skill (ms)",
+        Min = 80, Max = 800, Default = 220, Rounding = 0,
+        Callback = function(v) BH.Cfg.SkillDelay = tonumber(v) or 220 end,
+    })
+
+    gbCombat:AddSlider({
+        Text = "Toc do M1 (x0.01s)",
+        Min = 5, Max = 60, Default = 15, Rounding = 0,
+        Callback = function(v) BH.Cfg.M1Speed = (tonumber(v) or 15) / 100 end,
+    })
+
+    local gbSafe = tab:AddRightGroupbox("An toan / Chong flag")
+
+    gbSafe:AddDropdown("BH_Profile", {
+        Text = "Muc do",
+        Values = { "Fast", "Balanced", "Stealth" },
+        Default = 2,
+        Callback = function(v) BH.applyProfile(v) end,
+    })
+
+    gbSafe:AddSlider({
+        Text = "TP toi da / phut",
+        Min = 5, Max = 60, Default = 22, Rounding = 0,
+        Callback = function(v) BH.Cfg.TpPerMin = tonumber(v) or 22 end,
+    })
+
+    gbSafe:AddToggle("BH_Walk", {
+        Text = "Di bo khi gan (<160 stud)", Default = true,
+        Callback = function(on) BH.Cfg.WalkNear = on end,
+    })
+
+    gbSafe:AddToggle("BH_Rest", {
+        Text = "Tu nghi tay", Default = true,
+        Callback = function(on) BH.Cfg.RestOn = on end,
+    })
+
+    gbSafe:AddSlider({
+        Text = "HP chay (%)",
+        Min = 5, Max = 60, Default = 20, Rounding = 0,
+        Callback = function(v) BH.Cfg.HpEscape = tonumber(v) or 20 end,
+    })
+
+    gbSafe:AddSlider({
+        Text = "HP quay lai (%)",
+        Min = 20, Max = 100, Default = 45, Rounding = 0,
+        Callback = function(v) BH.Cfg.HpBack = tonumber(v) or 45 end,
+    })
+
+    local gbServer = tab:AddRightGroupbox("Server / Sea")
+
+    gbServer:AddToggle("BH_Sea2", {
+        Text = "Chi Sea 2", Default = true,
+        Callback = function(on) BH.Cfg.OnlySea2 = on end,
+    })
+
+    gbServer:AddToggle("BH_Ping", {
+        Text = "Loc server ping muot", Default = true,
+        Callback = function(on) BH.Cfg.PingFilter = on end,
+    })
+
+    gbServer:AddSlider({
+        Text = "Ping toi da (ms)",
+        Min = 50, Max = 300, Default = 150, Rounding = 0,
+        Callback = function(v) BH.Cfg.MaxPing = tonumber(v) or 150 end,
+    })
+
+    gbServer:AddToggle("BH_AutoHop", {
+        Text = "Het muc tieu thi hop", Default = true,
+        Callback = function(on) BH.Cfg.AutoHopIdle = on end,
+    })
+
+    gbServer:AddSlider({
+        Text = "Cho bao lau roi hop (giay)",
+        Min = 10, Max = 120, Default = 25, Rounding = 0,
+        Callback = function(v) BH.Cfg.HopIdle = tonumber(v) or 25 end,
+    })
+
+    gbServer:AddButton({
+        Text = "Hop server ngay",
+        Func = function() BH.hop("manual") end,
+    })
+
+    gbServer:AddButton({
+        Text = "Ve Sea 2",
+        Func = function()
+            pcall(function() game:GetService("TeleportService"):Teleport(BH.Place["Sea 2"], BH.LP) end)
+        end,
+    })
+
+    local gbEsp = tab:AddRightGroupbox("ESP Player")
+
+    gbEsp:AddToggle("BH_Esp", {
+        Text = "Bat Player ESP", Default = false,
+        Callback = function(on)
+            BH.Cfg.Esp = on
+            if not on then BH.espClear() end
+        end,
+    })
+
+    gbEsp:AddToggle("BH_EspInfo", {
+        Text = "Hien Level / Bounty / Khoang cach", Default = true,
+        Callback = function(on)
+            BH.Cfg.EspInfo = on
+            BH.espClear()
+        end,
+    })
+
+    gbEsp:AddSlider({
+        Text = "Khoang cach hien ESP",
+        Min = 500, Max = 10000, Default = 5000, Rounding = 0,
+        Callback = function(v)
+            BH.Cfg.EspDist = tonumber(v) or 5000
+            BH.espClear()
+        end,
+    })
+
+    local gbStat = tab:AddRightGroupbox("Status")
+
+    local lblTarget = gbStat:AddLabel("Muc tieu: -")
+    local lblStats = gbStat:AddLabel("Ban than: -")
+    local lblServer = gbStat:AddLabel("Server: -")
+    local lblCount = gbStat:AddLabel("Ha duoc: 0 | Hop: 0")
+
+    gbStat:AddButton({
+        Text = "Test doc Level / Bounty",
+        Func = function()
+            local txt = BH.testStats()
+            BH.notify("Doc stat", "Xem ket qua trong console (F9)", 6)
+            print("=== BH test ===\n" .. txt)
+            lblStats:SetText("Ban than: B=" .. tostring(BH.myStat("Bounty") or "?") ..
+                             " H=" .. tostring(BH.myStat("Honor") or "?"))
+        end,
+    })
+
+    gbStat:AddButton({
+        Text = "Reset thong ke",
+        Func = function()
+            BH.State.Kills = 0
+            BH.State.Hops = 0
+            BH.State.TpUsed = 0
+            BH.State.StartAt = os.clock()
+        end,
+    })
+
+    -- vong cap nhat status
+    task.spawn(function()
+        while true do
+            task.wait(1)
+            pcall(function()
+                lblState:SetText("Trang thai: " .. tostring(BH.State.Log))
+                local t = BH.State.CurTarget
+                if t then
+                    local lv = BH.getLevel(t)
+                    local b = BH.getStat(t, "Bounty")
+                    lblTarget:SetText(string.format("Muc tieu: %s | Lv %s | B %s",
+                        t.Name, lv and tostring(lv) or "?",
+                        b and string.format("%.2fM", b / 1000000) or "?"))
                 else
-                    numberMacro = 1
-                    getgenv().CanuseskillMacro = true
+                    lblTarget:SetText("Muc tieu: -")
                 end
-            else
-                getgenv().CanuseskillMacro = true
-                if LocalPlayer:DistanceFromCharacter(p1.HumanoidRootPart.Position) <= 100 then
-                    equipwp(v3)
-                    v7 = game.Players.LocalPlayer.Character
-                    if v7:FindFirstChild(NameWeapon(v3)) then
-                        wait(0.1)
-                        game:GetService("VirtualInputManager"):SendKeyEvent(true, v5, false, game)
-                        if skillused(v5, v3) then
-                            v6 = tick()
-                            repeat
-                                task.wait()
-                            until v4 <= tick() - v6 or LocalPlayer.Character.Humanoid.Health <= 0 or 50 < LocalPlayer:DistanceFromCharacter(p1.HumanoidRootPart.Position) or not p1
-                            game:GetService("VirtualInputManager"):SendKeyEvent(false, v5, false, game)
-                            repeat
-                                task.wait()
-                            until not checkskill(v5, v3) or LocalPlayer.Character.Humanoid.Health <= 0 or 50 < LocalPlayer:DistanceFromCharacter(p1.HumanoidRootPart.Position) or not p1
-                            numberMacro = numberMacro + 1
-                        end
-                    end
-                end
-            end
-        end
-        u38_v35 = require(game:GetService("ReplicatedStorage").Mouse)
-        GetPlayerHunt = function()
-            local v1, v2, v3, v5, v8
-            if not getgenv().Hopserver then
-                v1 = ClosestPlayerFarmBounty()
-                if v1 then
-                    v2 = tick()
-                    v3 = v1
-                    v5 = getgenv().Setting["Aim Prediction"]
-                    if not v5 then
-                        v5 = 0.5
-                    end
-                    getgenv().TartgetPlayer = v1
-                    u38_v20(v3.Name)
-                    repeat
-                        wait()
-                        if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and v3:FindFirstChild("HumanoidRootPart") and (v3.HumanoidRootPart.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 1000 then
-                            v2 = tick()
-                        end
-                        getgenv().CFrameAimbot = CFrame.new(v3.HumanoidRootPart.CFrame.p, v3.HumanoidRootPart.Position + v3.HumanoidRootPart.Velocity / v5)
-                        u38_v35.Hit = v3.HumanoidRootPart.CFrame
-                        u38_v35.Target = v3
-                        v8 = math.floor(v3.Humanoid.Health)
-                        u38_v20(v3.Name .. " " .. v8 .. " Health " .. "Distance " .. math.floor(LocalPlayer:DistanceFromCharacter(v3.HumanoidRootPart.Position)))
-                    until not v3 or not v3.Parent or v3.Humanoid.Health <= 0 or checksafezone(v3) or checkraidbounty(v3) or 120 <= tick() - v2 or tick() - v2 >= 20 and 0.9 <= v3.Humanoid.Health / v3.Humanoid.MaxHealth or checkattackplayuer(v3) or getgenv().SkipPlayer
-                    getgenv().SkipPlayer = false
-                    getgenv().TartgetPlayer = nil
-                    table.insert(tableblacklistplayer, v3.Name)
-                end
-            end
-        end
-        spawn(function()
-            local v1, v2
-            while wait() do
-                v1, v2 = pcall(function()
-                    local v1 = getgenv().TartgetPlayer
-                    if v1 then
-                        if not getgenv().Setting["Method Use Skill"]["Use Number"] or (not getgenv().Setting["Use random skill if player target low health"].Enabled or getgenv().Setting["Use random skill if player target low health"]["Low Health"] > v1.Humanoid.Health) and getgenv().Setting["Use random skill if player target low health"].Enabled then
-                            numberMacro = 1
-                            SpamRandomSkill(v1)
-                        else
-                            UseMacro(v1)
-                        end
-                    end
-                end)
-                if v2 then
-                    print(v2)
-                end
-            end
-        end)
-        spawn(function()
-            while wait() do
-                pcall(function()
-                    local v1, v2 = pcall(function()
-                        GetPlayerHunt()
-                    end)
-                    if v2 then
-                        print(v2)
-                    end
-                end)
-            end
-        end)
-        u38_v36 = nil
-        hasCooldownChanged = function(p1)
-            local v2 = p1:GetAttributes()
-            if not u38_v36 then
-                u38_v36 = p1:GetAttributes()
-            end
-            for v4, v5 in next, v2 do
-                if (string.find(v4, "GunCooldown") or string.find(v4, "MeleeCooldown") or string.find(v4, "SwordCooldown") or string.find(v4, "BloxFruitCooldown")) and v5 > 0 and u38_v36[v4] ~= v5 then
-                    u38_v36 = v2
-                    return true
-                end
-            end
-            return false
-        end
-        spawn(function()
-            while task.wait() do
-                pcall(function()
-                    local v1, v2, v3, v4
-                    if not Starthop1 then
-                        v1 = getgenv().TartgetPlayer
-                        if workspace._WorldOrigin:FindFirstChild("VArenaDimension") then
-                            SafeZone = true
-                            v2 = workspace._WorldOrigin.VArenaDimension.PortalEye
-                            repeat
-                                wait()
-                                v4 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                                toTarget(v4, v2.Position, v2.CFrame)
-                            until not workspace._WorldOrigin:FindFirstChild("VArenaDimension") or not v1 or not v1.Parent or LocalPlayer.Character.Humanoid.Health == 0
-                            SafeZone = false
-                        end
-                        if getgenv().Setting.SafeZone.Enable then
-                            if LocalPlayer.Character.Humanoid.Health > getgenv().Setting.SafeZone.LowHealth or SafeZone then
-                                if getgenv().Setting.SafeZone.MaxHealth <= LocalPlayer.Character.Humanoid.Health and SafeZone then
-                                    SafeZone = false
-                                end
-                            else
-                                SafeZone = true
-                            end
-                            if SafeZone then
-                                v3 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                                toTarget(v3, v1.HumanoidRootPart.Position, v1.HumanoidRootPart.CFrame * CFrame.new(0, getgenv().Setting.SafeZone["Teleport Y"], 0))
-                                return
-                            end
-                        end
-                        if getgenv().Setting["Dodge Skill Player"] and v1 and hasCooldownChanged(v1) then
-                            SafeZone = true
-                            v2 = tick()
-                            repeat
-                                wait()
-                                v4 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                                toTarget(v4, v1.HumanoidRootPart.Position, v1.HumanoidRootPart.CFrame * CFrame.new(0, 0, 200))
-                            until tick() - v2 >= 0.5
-                            SafeZone = false
-                        end
-                    end
-                end)
-            end
-        end)
-        spawn(function()
-            local v1, v2
-            while wait() do
-                v1, v2 = pcall(function()
-                    local v1, v2, v3, v4
-                    if not getgenv().IsPlayerDead() then
-                        v1 = getgenv().TartgetPlayer
-                        if v1 and getgenv().CanuseskillMacro and LocalPlayer.Character.Humanoid.Health > 0 and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-                            if game.Players.LocalPlayer.Character.Stun.Value ~= 0 then
-                                if game.Players.LocalPlayer.Character.Stun.Value >= 0.4 then
-                                    v2 = tick()
-                                    repeat
-                                        task.wait()
-                                        v4 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                                        toTarget(v4, v1.HumanoidRootPart.Position, v1.HumanoidRootPart.CFrame * CFrame.new(0, 150, 50))
-                                    until tick() - v2 >= 2
-                                end
-                            elseif LocalPlayer:DistanceFromCharacter(v1.HumanoidRootPart.Position) < 250 then
-                                if getgenv().Tween then
-                                    getgenv().Tween:Pause()
-                                    getgenv().Tween:Cancel()
-                                end
-                                getgenv().noclip = true
-                                if not NameWeapon("Gun") then
-                                    LocalPlayer.Character.HumanoidRootPart.CFrame = v1.HumanoidRootPart.CFrame * CFrame.new(0, 0, 7)
-                                else
-                                    v3 = LocalPlayer.Character
-                                    if not v3:FindFirstChild(NameWeapon("Gun")) then
-                                        LocalPlayer.Character.HumanoidRootPart.CFrame = v1.HumanoidRootPart.CFrame * CFrame.new(0, 0, 7)
-                                    else
-                                        LocalPlayer.Character.HumanoidRootPart.CFrame = v1.HumanoidRootPart.CFrame * CFrame.new(0, 25, 5)
-                                    end
-                                end
-                            else
-                                v3 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                                toTarget(v3, v1.HumanoidRootPart.Position, v1.HumanoidRootPart.CFrame * CFrame.new(0, 0, 7))
-                            end
-                        end
-                    end
-                end)
-                if v2 then
-                    print(v2)
-                end
-            end
-        end)
-        CDGun = function()
-            local v1
-            local v2 = LocalPlayer.Character
-            if not v2:FindFirstChild(NameWeapon("Gun")) then
-                v2 = LocalPlayer.Backpack
-                if v2:FindFirstChild(NameWeapon("Gun")) then
-                    v1 = LocalPlayer.Backpack[NameWeapon("Gun")].Cooldown.Value
-                    if not v1 then
-                        v1 = 0
-                    end
-                    return v1
-                end
-            else
-                return LocalPlayer.Character[NameWeapon("Gun")].Cooldown.Value
-            end
-        end
-        ShootM1 = function(p1)
-            spawn(function()
-                local v1, v2, v3, v4, v9, v15, u103_v5, u103_v6, u103_v7, u103_v8, u103_v10, u103_v11
-                if NameWeapon("Gun") == "Skull Guitar" then
-                    v3 = game:GetService("Players").LocalPlayer.Character:FindFirstChild("Skull Guitar").RemoteEvent
-                    v3:FireServer(unpack({ [1] = "TAP", [2] = p1.HumanoidRootPart.Position }))
-                    wait(CDGun())
-                    if CountHit <= 2 then
-                        CountHit = CountHit + 1
-                    end
-                else
-                    v1 = require(game:GetService("ReplicatedStorage").Controllers.CombatController)
-                    v2 = getupvalues(v1.Attack)[9]
-                    v3 = debug.getupvalue(v2, 15)
-                    v4 = debug.getupvalue(v2, 13)
-                    u103_v5 = debug.getupvalue(v2, 16)
-                    u103_v6 = debug.getupvalue(v2, 17)
-                    u103_v7 = debug.getupvalue(v2, 14)
-                    u103_v8 = debug.getupvalue(v2, 12)
-                    v9 = debug.getupvalue(v2, 18)
-                    u103_v10 = u103_v8 * v4
-                    u103_v11 = (u103_v7 * v4 + u103_v8 * v3) % u103_v5
-                    u103_v11 = (u103_v11 * u103_v5 + u103_v10) % u103_v6
-                    u103_v7 = math.floor(u103_v11 / u103_v5)
-                    u103_v8 = u103_v11 - u103_v7 * u103_v5
-                    v9 = v9 + 1
-                    debug.setupvalue(v2, 15, v3)
-                    debug.setupvalue(v2, 13, v4)
-                    debug.setupvalue(v2, 16, u103_v5)
-                    debug.setupvalue(v2, 17, u103_v6)
-                    debug.setupvalue(v2, 14, u103_v7)
-                    debug.setupvalue(v2, 12, u103_v8)
-                    debug.setupvalue(v2, 18, v9)
-                    v15 = math.floor(u103_v11 / u103_v6 * 16777215)
-                    game.ReplicatedStorage.Remotes.Validator2:FireServer(v15, v9)
-                    if NameWeapon("Gun") ~= "Cannon" then
-                        v15 = game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RE/ShootGunEvent")
-                        v15:FireServer(unpack({ [1] = p1.HumanoidRootPart.Position, [2] = { [1] = p1.HumanoidRootPart } }))
-                    else
-                        v15 = game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RE/ShootGunEvent")
-                        v15:FireServer(unpack({ [1] = p1 }))
-                    end
-                    wait(CDGun())
-                    if CountHit <= 2 then
-                        CountHit = CountHit + 1
-                    end
-                end
+                local b = BH.myStat("Bounty") or 0
+                local h = BH.myStat("Honor") or 0
+                lblStats:SetText(string.format("Ban than: Bounty %.2fM | Honor %.2fM | HP %d%%",
+                    b / 1000000, h / 1000000, math.floor(BH.hpPct())))
+                lblServer:SetText(string.format("Server: %s | Ping %dms | TP %d/phut",
+                    BH.seaName(), BH.ping(), BH.Cfg.TpPerMin))
+                lblCount:SetText(string.format("Ha duoc: %d | Hop: %d", BH.State.Kills, BH.State.Hops))
             end)
         end
-        clickgunandmeleeorsword = function()
-            if getgenv().Setting["Method Click"]["Click Gun"] and (getgenv().Setting["Method Click"]["Click Sword"] or getgenv().Setting["Method Click"]["Click Melee"] or getgenv().Setting["Method Click"]["Click Fruit"]) then
-                return true
-            end
+    end)
+end
+
+BH.mkUI = mkUI
+
+local UI_URL = "https://raw.githubusercontent.com/bloxfruitsnokey/Banana/refs/heads/main/Banana/ui.luau"
+
+local function ownWindow()
+    local ok, L = pcall(function()
+        return loadstring(game:HttpGet(UI_URL))()
+    end)
+    if not ok or type(L) ~= "table" then return nil end
+    local ok2, win = pcall(function()
+        return L:CreateWindow({
+            Title = "Bounty Hunter",
+            Subtitle = "Blox Fruit - No Key",
+            Image = "rbxassetid://5009915795",
+        })
+    end)
+    if not ok2 or not win then return nil end
+    local ok3, tab = pcall(function() return win:AddTab("Bounty Hunt") end)
+    if not ok3 or not tab then return nil end
+    pcall(function() L.ToggleUI() end)
+    return tab
+end
+
+local function bootstrap()
+    if tbl and tbl.Bounty then
+        mkUI(tbl.Bounty, lib)
+        return
+    end
+    -- cho hub tao xong tab (toi da 20s)
+    local waited = 0
+    while waited < 20 do
+        task.wait(0.5)
+        waited = waited + 0.5
+        if tbl and tbl.Bounty then
+            mkUI(tbl.Bounty, lib)
+            return
         end
-        u38_v38 = "Gun"
-        spawn(function()
-            local v1, v2
-            while wait() do
-                v1, v2 = pcall(function()
-                    local v3, u43_v1
-                    if not getgenv().IsPlayerDead() then
-                        u43_v1 = getgenv().TartgetPlayer
-                        if u43_v1 and not getgenv().CanuseskillMacro then
-                            if not getgenv().Setting["Method Click"]["Click Gun"] or getgenv().Setting["Method Click"].LowHealth >= u43_v1.Humanoid.Health or (not clickgunandmeleeorsword() or u38_v38 ~= "Gun") and clickgunandmeleeorsword() then
-                                if getgenv().Setting["Method Click"]["Click Melee"] or getgenv().Setting["Method Click"]["Click Sword"] then
-                                    if getgenv().Setting["Method Click"].LowHealth >= u43_v1.Humanoid.Health or (not clickgunandmeleeorsword() or u38_v38 ~= "Melee") and clickgunandmeleeorsword() then
-                                        v3 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                                        toTarget(v3, u43_v1.HumanoidRootPart.Position, u43_v1.HumanoidRootPart.CFrame * CFrame.new(0, 260, 0))
-                                    elseif LocalPlayer:DistanceFromCharacter(u43_v1.HumanoidRootPart.Position) < 250 then
-                                        if getgenv().Tween then
-                                            getgenv().Tween:Pause()
-                                            getgenv().Tween:Cancel()
-                                        end
-                                        getgenv().noclip = true
-                                        task.spawn(function()
-                                            LocalPlayer.Character.HumanoidRootPart.CFrame = u43_v1.HumanoidRootPart.CFrame * CFrame.new(0, 0, 7)
-                                        end)
-                                    else
-                                        v3 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                                        toTarget(v3, u43_v1.HumanoidRootPart.Position, u43_v1.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2))
-                                    end
-                                elseif not getgenv().Setting["Method Click"]["Click Fruit"] or getgenv().Setting["Method Click"].LowHealth >= u43_v1.Humanoid.Health or (not clickgunandmeleeorsword() or u38_v38 ~= "Melee") and clickgunandmeleeorsword() then
-                                    v3 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                                    toTarget(v3, u43_v1.HumanoidRootPart.Position, u43_v1.HumanoidRootPart.CFrame * CFrame.new(0, 260, 0))
-                                elseif LocalPlayer:DistanceFromCharacter(u43_v1.HumanoidRootPart.Position) < 250 then
-                                    if getgenv().Tween then
-                                        getgenv().Tween:Pause()
-                                        getgenv().Tween:Cancel()
-                                    end
-                                    getgenv().noclip = true
-                                    task.spawn(function()
-                                        LocalPlayer.Character.HumanoidRootPart.CFrame = u43_v1.HumanoidRootPart.CFrame * CFrame.new(0, 0, 7)
-                                    end)
-                                else
-                                    v3 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                                    toTarget(v3, u43_v1.HumanoidRootPart.Position, u43_v1.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2))
-                                end
-                            elseif LocalPlayer:DistanceFromCharacter(u43_v1.HumanoidRootPart.Position) < 250 then
-                                if getgenv().Tween then
-                                    getgenv().Tween:Pause()
-                                    getgenv().Tween:Cancel()
-                                end
-                                getgenv().noclip = true
-                                LocalPlayer.Character.HumanoidRootPart.CFrame = u43_v1.HumanoidRootPart.CFrame * CFrame.new(0, 25, 4)
-                            else
-                                v3 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                                toTarget(v3, u43_v1.HumanoidRootPart.Position, u43_v1.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2))
-                            end
-                        end
-                    end
-                end)
-                if v2 then
-                    print(v2)
-                end
-            end
-        end)
-        spawn(function()
-            while wait() do
-                if CountHit >= 3 then
-                    CountHit = 0
-                end
-                if CountHit ~= 0 then
-                    if CountHit >= 1 then
-                        u38_v38 = "Melee"
-                    end
-                else
-                    u38_v38 = "Gun"
-                end
-            end
-        end)
-        u38_v39 = function(p1, p2, p3)
-            local v4 = {}
-            for v6, v7 in pairs(p1:GetChildren()) do
-                if v7:IsA("BasePart") and (v7.Position - p2).magnitude <= p3 then
-                    v4[#v4 + 1] = v7
-                end
-            end
-            return v4
-        end
-        GetAllChildAttack = function()
-            local v1 = workspace:WaitForChild("Enemies"):GetChildren()
-            local v2 = workspace:WaitForChild("Characters"):GetChildren()
-            local v3 = {}
-            for v5, v6 in pairs(v1) do
-                table.insert(v3, v6)
-            end
-            for v5, v6 in pairs(v2) do
-                table.insert(v3, v6)
-            end
-            return v3
-        end
-        getgenv().getBladeHits = function(p1, p2, p3)
-            local v13, v14, v15, v16
-            local v4 = game:GetService("CollectionService")
-            local v5 = {}
-            local v6 = GetAllChildAttack()
-            for v8, v9 in pairs(p2) do
-                for v11, v12 in pairs(v6) do
-                    if v12:IsDescendantOf(game.Workspace) then
-                        v13 = p3
-                        if game.Players:GetPlayerFromCharacter(v12) then
-                            v13 = v13 / 1.5
-                        end
-                        if v12 ~= p1 and v12:FindFirstChild("HumanoidRootPart") then
-                            v14 = {}
-                            v14[1] = v12.HumanoidRootPart.Position
-                            if v12.HumanoidRootPart.Size.Y > 5 then
-                                table.insert(v14, (v12.HumanoidRootPart.CFrame * CFrame.new(0, -v12.HumanoidRootPart.Size.Y * 1.5 + 3, 0)).p)
-                            end
-                            v15 = false
-                            for v17, v18 in pairs(v14) do
-                                if (v18 - v9.Position).magnitude < 10 + v13 + v12.HumanoidRootPart.Size.X / 2 then
-                                    v15 = true
-                                    break
-                                end
-                            end
-                            if v15 then
-                                v16 = u38_v39(v12, v9.Position, v13 + v12.HumanoidRootPart.Size.X / 2)
-                                for v18, v19 in pairs(v16) do
-                                    v5[#v5 + 1] = v19
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-            return v5
-        end
-        u38_v40 = game:GetService("ReplicatedStorage").Modules.Net:WaitForChild("RE/RegisterAttack")
-        v41 = game:GetService("ReplicatedStorage").Modules.Net:WaitForChild("RE/RegisterHit")
-        u38_v43 = {}
-        MouseModule = {
-            "RightUpperArm",
-            "RightLowerArm",
-            "RightHand",
-            "RightUpperLeg",
-            "RightLowerLeg",
-            "RightFoot",
-            "LeftUpperArm",
-            "LeftLowerArm",
-            "LeftHand",
-            "LeftUpperLeg",
-            "LeftLowerLeg",
-            "LeftFoot",
-            "UpperTorso",
-            "LowerTorso",
-            "Head"
-        }
-        for FastAttackHit, v46 in pairs(MouseModule) do
-            u38_v43[v46] = true
-        end
-        AttackAOE = function()
-            local v9, v10, v11
-            local v1 = {}
-            local v2 = {}
-            local v3 = nil
-            local v4 = nil
-            local v5 = require(game:GetService("ReplicatedStorage").Modules.CombatUtil)
-            for v7, v8 in pairs(getgenv().getBladeHits(LocalPlayer.Character, { LocalPlayer.Character.HumanoidRootPart }, 80)) do
-                v9 = v5:GetRigOfHitPart(v8)
-                if v9 then
-                    if u38_v43[v8.Name] then
-                        v10 = v9:FindFirstChild("Summoner")
-                        v11 = LocalPlayer.Character:FindFirstChild("Summoner")
-                        if (not v11 or v9 ~= v11.Value.Character) and (not game.Players:GetPlayerFromCharacter(LocalPlayer.Character) or not v10 or v10.Value ~= game.Players:GetPlayerFromCharacter(LocalPlayer.Character)) and (not v159 or not v9:IsDescendantOf(workspace.Enemies) or v11 or v10) and v9 ~= l_Parent_0 and v5:IsVulnerable(v9) then
-                            v3 = v9
-                            v4 = v8
-                            table.insert(v1, { v9, v8 })
-                            table.insert(v2, v9)
-                        end
-                    end
-                else
-                    warn("No rig found for hit part:", v8)
-                end
-            end
-            local v6 = {}
-            for v8, v9 in pairs(v1) do
-                table.insert(v6, v9)
-            end
-            table.insert(v6, { v3, v4 })
-            if #v6 > 0 then
-                return v6
-            end
-        end
-        MouseModule = require(game.ReplicatedStorage.Mouse)
-        FastAttackHit = function(p1, p2)
-            local v4, v5, v7, v8, v9, v10
-            local v3 = game.Players.LocalPlayer.Character
-            if v3 then
-                v4 = v3.PrimaryPart
-                if not v4 then
-                    v4 = v3:FindFirstChild("HumanoidRootPart")
-                end
-                if v4 then
-                    v5 = v4:GetPivot().Position
-                    if p1 and p1.PrimaryPart then
-                        v7 = (p1.PrimaryPart.Position - v5).Unit
-                        v8 = MouseModule.Hit.Position - LocalPlayer.Character.HumanoidRootPart.Position
-                        v8 = (v8 * Vector3.new(1, 0, 1)).Unit
-                        v9 = NameWeapon("Blox Fruit")
-                        v10 = LocalPlayer.Character[v9]:FindFirstChild("LeftClickRemote")
-                        if v10 then
-                            v10:FireServer(v7, 1)
-                            if p2 then
-                                v10:FireServer(v8, 1)
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        AttackFunction = function(p1)
-            local v2, v4
-            if game.Players.LocalPlayer.Character.Stun.Value == 0 then
-                if getgenv().tickClick then
-                    v2 = tick() - getgenv().tickClick
-                    if v2 < 3 + getgenv().Setting["Method Click"]["Delay Click"] then
-                        return
-                    end
-                end
-                if not getgenv().Setting["Method Click"]["Click Fruit"] then
-                    bladehit = AttackAOE()
-                    if bladehit then
-                        u38_v40:FireServer(0)
-                        v4 = table.remove(bladehit, 1)[2]
-                        game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RE/RegisterHit"):FireServer(v4, bladehit)
-                        table.clear(bladehit)
-                        getgenv().tickClick = tick()
-                    end
-                else
-                    FastAttackHit(p1)
-                end
-            end
-        end
-        spawn(function()
-            local v1, v2
-            while wait() do
-                v1, v2 = pcall(function()
-                    local v1 = getgenv().TartgetPlayer
-                    if v1 and not getgenv().CanuseskillMacro then
-                        if CountHit >= 10 then
-                            CountHit = 0
-                        end
-                        if not getgenv().Setting["Method Click"]["Click Gun"] or getgenv().Setting["Method Click"].LowHealth >= v1.Humanoid.Health or (not clickgunandmeleeorsword() or u38_v38 ~= "Gun") and clickgunandmeleeorsword() then
-                            if getgenv().Setting["Method Click"]["Click Melee"] or getgenv().Setting["Method Click"]["Click Sword"] then
-                                if getgenv().Setting["Method Click"].LowHealth < v1.Humanoid.Health then
-                                    if not clickgunandmeleeorsword() or u38_v38 ~= "Melee" then
-                                        if not clickgunandmeleeorsword() and LocalPlayer:DistanceFromCharacter(v1.HumanoidRootPart.Position) >= 20 then
-                                            if getgenv().Tween then
-                                                getgenv().Tween:Pause()
-                                                getgenv().Tween:Cancel()
-                                            end
-                                            getgenv().noclip = true
-                                            if not getgenv().Setting["Method Click"]["Click Melee"] then
-                                                if not getgenv().Setting["Method Click"]["Click Fruit"] then
-                                                    equipwp("Sword")
-                                                else
-                                                    equipwp("Blox Fruit")
-                                                end
-                                            else
-                                                equipwp("Melee")
-                                            end
-                                            AttackFunction(v1)
-                                        end
-                                    elseif LocalPlayer:DistanceFromCharacter(v1.HumanoidRootPart.Position) >= 20 then
-                                        if getgenv().Tween then
-                                            getgenv().Tween:Pause()
-                                            getgenv().Tween:Cancel()
-                                        end
-                                        getgenv().noclip = true
-                                        if not getgenv().Setting["Method Click"]["Click Melee"] then
-                                            if not getgenv().Setting["Method Click"]["Click Fruit"] then
-                                                equipwp("Sword")
-                                            else
-                                                equipwp("Blox Fruit")
-                                            end
-                                        else
-                                            equipwp("Melee")
-                                        end
-                                        AttackFunction(v1)
-                                    end
-                                end
-                            elseif getgenv().Setting["Method Click"]["Click Fruit"] and getgenv().Setting["Method Click"].LowHealth < v1.Humanoid.Health then
-                                if not clickgunandmeleeorsword() or u38_v38 ~= "Melee" then
-                                    if not clickgunandmeleeorsword() and LocalPlayer:DistanceFromCharacter(v1.HumanoidRootPart.Position) >= 20 then
-                                        if getgenv().Tween then
-                                            getgenv().Tween:Pause()
-                                            getgenv().Tween:Cancel()
-                                        end
-                                        getgenv().noclip = true
-                                        if not getgenv().Setting["Method Click"]["Click Melee"] then
-                                            if not getgenv().Setting["Method Click"]["Click Fruit"] then
-                                                equipwp("Sword")
-                                            else
-                                                equipwp("Blox Fruit")
-                                            end
-                                        else
-                                            equipwp("Melee")
-                                        end
-                                        AttackFunction(v1)
-                                    end
-                                elseif LocalPlayer:DistanceFromCharacter(v1.HumanoidRootPart.Position) >= 20 then
-                                    if getgenv().Tween then
-                                        getgenv().Tween:Pause()
-                                        getgenv().Tween:Cancel()
-                                    end
-                                    getgenv().noclip = true
-                                    if not getgenv().Setting["Method Click"]["Click Melee"] then
-                                        if not getgenv().Setting["Method Click"]["Click Fruit"] then
-                                            equipwp("Sword")
-                                        else
-                                            equipwp("Blox Fruit")
-                                        end
-                                    else
-                                        equipwp("Melee")
-                                    end
-                                    AttackFunction(v1)
-                                end
-                            end
-                        elseif LocalPlayer:DistanceFromCharacter(v1.HumanoidRootPart.Position) >= 250 then
-                            equipwp("Gun")
-                            ShootM1(v1)
-                        end
-                    end
-                end)
-                if v2 then
-                    print(v2)
-                end
-            end
-        end)
-        spawn(function()
-            while wait() do
-                pcall(function()
-                    local v3
-                    if not getgenv().IsPlayerDead() and getgenv().Setting["Race V4"].Enable then
-                        if game.Players.LocalPlayer.Character:FindFirstChild("RaceEnergy") and game.Players.LocalPlayer.Character.RaceEnergy.Value >= 1 and game.Players.LocalPlayer.Character:FindFirstChild("RaceTransformed") and not game.Players.LocalPlayer.Character.RaceTransformed.Value then
-                            v3 = game:GetService("Players").LocalPlayer.Backpack.Awakening.RemoteFunction
-                            v3:InvokeServer(unpack({ [1] = true }))
-                        end
-                        if game.Players.LocalPlayer.Character:FindFirstChild("RaceTransformed") and game.Players.LocalPlayer.Character.RaceTransformed.Value and not (game:GetService("Players").LocalPlayer.Data.Race.Value ~= "Mink" and game:GetService("Players").LocalPlayer.Data.Race.Value ~= "Ghoul") and getgenv().Setting["Spam Dash"] then
-                            v3 = game:GetService("ReplicatedStorage").Remotes.CommE
-                            v3:FireServer(unpack({ [1] = "Dodge", [3] = 0, [4] = true, [5] = 0 }))
-                        end
-                    end
-                end)
-            end
-        end)
-        checkhakikenprovip = function()
-            if not game:GetService("Players").LocalPlayer.PlayerGui.ScreenGui:FindFirstChild("ImageLabel") then
-                return false
-            else
-                return true
-            end
-        end
-        FFCMatch = function(p1, p2)
-            for v4, v5 in pairs(p1:GetChildren()) do
-                if string.match(v5.Name, p2) then
-                    return v5
-                end
-            end
-            return nil
-        end
-        require(game:GetService("ReplicatedStorage").Util.CameraShaker):Stop()
-        require(game.ReplicatedStorage.Util.CameraShaker):Stop()
-        spawn(function()
-            while wait() do
-                pcall(function()
-                    if not getgenv().IsPlayerDead() then
-                        if game:GetService("Players").LocalPlayer.PlayerGui.Main.BottomHUDList.PvpDisabled.Visible then
-                            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("EnablePvp")
-                        end
-                        if game.Players.LocalPlayer.Character:FindFirstChild("CharacterReady") then
-                            game.Players.LocalPlayer.Character.CharacterReady:Destroy()
-                        end
-                        spawn(function()
-                            if getgenv().TartgetPlayer and LocalPlayer:DistanceFromCharacter(getgenv().TartgetPlayer.HumanoidRootPart.Position) <= 100 then
-                                game:GetService("ReplicatedStorage").Remotes.CommE:FireServer("ActivateAbility")
-                            end
-                        end)
-                        if not checkhakikenprovip() then
-                            game.Players.LocalPlayer.VisionRadius.Value = math.huge
-                            game:GetService("VirtualInputManager"):SendKeyEvent(true, "E", false, game)
-                            game:GetService("VirtualInputManager"):SendKeyEvent(false, "E", false, game)
-                            wait(2)
-                        end
-                    end
-                end)
-            end
-        end)
-        spawn(function()
-            while wait() do
-                pcall(function()
-                    if not FFCMatch(LocalPlayer.Character, "_BusoLayer1") and not LocalPlayer.Character:FindFirstChild("HasBuso") then
-                        game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Buso")
-                        wait(2)
-                    end
-                end)
-            end
-        end)
-        u38_v47 = nil
-        v48 = {}
-        if not isfolder("BananaCat-BloxFruit-BountyFarm") then
-            makefolder("BananaCat-BloxFruit-BountyFarm")
-        end
-        if not pcall(function()
-    readfile("BananaCat-BloxFruit-BountyFarm/JobHopServers.json")
-end) then
-            writefile("BananaCat-BloxFruit-BountyFarm/JobHopServers.json", game:GetService("HttpService"):JSONEncode(v48))
-        end
-        v49, v50 = pcall(function()
-            local v2 = game:GetService("HttpService")
-            u38_v47 = v2:JSONDecode(readfile("BananaCat-BloxFruit-BountyFarm/JobHopServers.json"))
-        end)
-        if not v49 then
-            u38_v47 = v48
-        end
-        CheckJobIdServer = function()
-            local v1 = {}
-            local v4 = game:GetService("HttpService")
-            for v3, v4 in next, v4:JSONDecode(readfile("BananaCat-BloxFruit-BountyFarm/JobHopServers.json")) do
-                table.insert(v1, v3)
-            end
-            return v1
-        end
-        u38_v47[game.JobId] = true
-        HopServer = function()
-            local u16_v1 = function()
-                local v5
-                for v4 = 1, 100 do
-                    v5 = game:GetService("ReplicatedStorage").__ServerBrowser:InvokeServer(v4)
-                    if not getgenv().Setting["Select Region"] or not getgenv().Setting["Select Region"].Enabled then
-                        for v7, v8 in pairs(v5) do
-                            if v7 ~= game.JobId and not table.find(CheckJobIdServer(), v7) and v8.Count >= 10 then
-                                game:GetService("ReplicatedStorage").__ServerBrowser:InvokeServer("teleport", v7)
-                                writefile("Obii-BloxFruit-BountyFarm/JobHopServers.json", game:GetService("HttpService"):JSONEncode(u38_v47))
-                            end
-                        end
-                    else
-                        for v7, v8 in pairs(v5) do
-                            if getgenv().Setting["Select Region"].Region[v8.Region:split(",")[1]] and v7 ~= game.JobId and not table.find(CheckJobIdServer(), v7) and v8.Count >= 10 then
-                                game:GetService("ReplicatedStorage").__ServerBrowser:InvokeServer("teleport", v7)
-                                writefile("Obii-BloxFruit-BountyFarm/JobHopServers.json", game:GetService("HttpService"):JSONEncode(u38_v47))
-                            end
-                        end
-                    end
-                end
-            end
-            while wait() do
-                pcall(function()
-                    u16_v1()
-                end)
-            end
-        end
-        spawn(function()
-            local v1, v2
-            while wait() do
-                v1, v2 = pcall(function()
-                    local v2, v3, v4
-                    if not getgenv().IsPlayerDead() and (not getgenv().TartgetPlayer and not ClosestPlayerFarmBounty() or getgenv().Hopserver) then
-                        getgenv().Hopserver = true
-                        v2 = game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.Position
-                        v3 = Vector3.new(-12463.8740234375, 374.9144592285156, -7523.77392578125)
-                        v4 = CFrame.new(-12463.8740234375, 374.9144592285156, -7523.77392578125)
-                        toTarget(v2, v3, v4 * CFrame.new(0, 2500, 0))
-                        if not ((not LocalPlayer.PlayerGui.Main.BottomHUDList.InCombat.Visible or game:GetService("Players").LocalPlayer.PlayerGui.Main.BottomHUDList.InCombatBottom.Visible) and game:GetService("Players").LocalPlayer.PlayerGui.Main.BottomHUDList.InCombat.Visible) then
-                            HopServer()
-                        end
-                    end
-                end)
-            end
-        end)
-        spawn(function()
-            local v8
-            local v2 = game
-            local v4 = v2.Lighting
-            local v5 = v2.Workspace.Terrain
-            v5.WaterWaveSize = 0
-            v5.WaterWaveSpeed = 0
-            v5.WaterReflectance = 0
-            v5.WaterTransparency = 0
-            v4.GlobalShadows = false
-            v4.FogEnd = 9000000000
-            v4.Brightness = 0
-            settings().Rendering.QualityLevel = "Level01"
-            for v7, v8 in pairs(v2:GetDescendants()) do
-                if v8:IsA("Part") or v8:IsA("Union") or v8:IsA("CornerWedgePart") or v8:IsA("TrussPart") then
-                    v8.Material = "Plastic"
-                    v8.Reflectance = 0
-                elseif v8:IsA("Decal") or v8:IsA("Texture") and true then
-                    v8.Transparency = 1
-                elseif v8:IsA("ParticleEmitter") or v8:IsA("Trail") and v8.Parent.Name ~= "RelicFire" then
-                    v8.Lifetime = NumberRange.new(0)
-                elseif not v8:IsA("Explosion") then
-                    if v8:IsA("Fire") or v8:IsA("SpotLight") or v8:IsA("Smoke") or v8:IsA("Sparkles") then
-                        v8.Enabled = false
-                    elseif v8:IsA("MeshPart") then
-                        v8.Material = "Plastic"
-                        v8.Reflectance = 0
-                        v8.TextureID = 1.0385902758728956e+16
-                    end
-                else
-                    v8.BlastPressure = 1
-                    v8.BlastRadius = 1
-                end
-            end
-            for v7, v8 in pairs(v4:GetChildren()) do
-                if v8:IsA("BlurEffect") or v8:IsA("SunRaysEffect") or v8:IsA("ColorCorrectionEffect") or v8:IsA("BloomEffect") or v8:IsA("DepthOfFieldEffect") then
-                    v8.Enabled = false
-                end
-            end
+    end
+    local tab = ownWindow()
+    if tab then
+        mkUI(tab, lib)
+    else
+        BH.notify("Bounty Hunter", "Khong tao duoc UI. Dung BH.start() trong console (F9)")
+    end
+end
+
+task.spawn(function()
+    local ok, err = pcall(bootstrap)
+    if not ok then
+        warn("[BH] UI loi: " .. tostring(err))
+    end
+end)
+
+end -- =============== END BOUNTY MODULE ===============
+
+do
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/scriptpastebin/Blox-Fruits/refs/heads/main/core.luau"))()
+    lib = loadstring(game:HttpGet("https://raw.githubusercontent.com/bloxfruitsnokey/Banana/refs/heads/main/Banana/ui.luau"))()
+
+    local v = lib:CreateWindow({
+        Title = "Banana Hub",
+        Subtitle = "Blox Fruit Script",
+        Image = "rbxassetid://5009915795",
+    })
+
+    tbl = {
+        Info = v:AddTab("Info And Status"),
+        Bounty = v:AddTab("Bounty Hunt"),
+        Main = v:AddTab("Farming"),
+        Settings = v:AddTab("Setting"),
+        Fish = v:AddTab("Fishing"),
+        Quests = v:AddTab("Quest And Item"),
+        SeaEvent = v:AddTab("Sea Event"),
+        Prehistoric = v:AddTab("Volcano Event"),
+        Race = v:AddTab("Mirage And Race"),
+        Esp = v:AddTab("Stats And Esp"),
+        Raids = v:AddTab("Fruit And Raid"),
+        Combat = v:AddTab("Local Player"),
+        Travel = v:AddTab("Teleport"),
+        Shop = v:AddTab("Shopping"),
+        Misc = v:AddTab("Miscellaneous"),
+    }
+
+    lib.ToggleUI()
+    local v2 = tbl.Info:AddLeftGroupbox("Discord Community")
+    GRP_Discord = v2
+
+    GRP_Discord:AddButton({
+        Text = "Discord Community",
+        Func = function()
+            setclipboard("https://discord.gg/SE3Fg6nfWD")
+
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "Discord Community",
+                Text = "Link discord copied successfully!",
+                Duration = 5,
+            })
+        end,
+    })
+
+    local v3 = tbl.Info:AddLeftGroupbox("Game Time"):AddLabel("")
+
+    UpdateGameTime = function()
+        local n = math.floor(workspace.DistributedGameTime + 0.5)
+        local n2 = math.floor(n / 3600) % 24
+        local n3 = math.floor(n / 60) % 60
+        local n4 = math.floor(n / 1) % 60
+        v3:SetText(n2 .. " Hour (h) " .. n3 .. " Minute (m) " .. n4 .. " Second (s)")
+    end
+
+    spawn(function()
+        while true do
+            UpdateGameTime()
             wait(1)
-            local v6 = workspace:WaitForChild("Map")
-            local v7 = game.ReplicatedStorage:WaitForChild("Unloaded")
-            v8 = Enum.Material.SmoothPlastic
-            local v9 = v6:GetDescendants()
-            wait(0.5)
-            local v10 = v7:GetDescendants()
-            wait(0.5)
-            local v11 = os.clock
-            local v12 = task.wait
-            local v13 = v7.IsA
-            local v14 = v11()
-            local v15 = v14
-            local v16 = tick()
-            local v17 = 0
-            for v19, v20 in next, v9 do
-                if not v13(v20, "BasePart") then
-                    if v20:IsA("Texture") and not v20:GetAttribute("Offset") then
-                        v20:Destroy()
-                    end
-                else
-                    v20.Material = v8
-                    v17 = v17 + 1
-                    if v11() - v14 > 0.008333333333333333 then
-                        v12()
-                        v12()
-                        v14 = v11()
-                    end
+        end
+    end)
+
+    local v4 = tbl.Info:AddLeftGroupbox("Mirage Island"):AddLabel("Status: ")
+    local str = ""
+
+    spawn(function()
+        pcall(function()
+            while true do
+                wait(1)
+                local flag = game.Workspace._WorldOrigin.Locations:FindFirstChild("Mirage Island") ~= nil
+                local status = flag and "✅" or "❌"
+
+                if status ~= str then
+                    v4:SetText("Status: " .. status)
+                    str = status
                 end
             end
-            for v19, v20 in next, v10 do
-                if not v13(v20, "BasePart") then
-                    if v20:IsA("Texture") and not v20:GetAttribute("Offset") then
-                        v20:Destroy()
-                    end
-                else
-                    v20.Material = v8
-                    v17 = v17 + 1
-                    if v11() - v14 > 0.008333333333333333 then
-                        v12()
-                        v12()
-                        v14 = v11()
-                    end
-                end
-            end
-            game.Players.LocalPlayer.PlayerScripts.OptimizerClientActor:SendMessage("Optimize", true)
-            print("Time taken to Fast Mode: ", tick() - v16, v11() - v15)
         end)
-        spawn(function()
-            repeat
-                wait()
-            until game.Workspace:FindFirstChild("_WorldOrigin")
-            workspace._WorldOrigin.DescendantAdded:Connect(function(p1)
-                if p1:IsA("Part") or p1:IsA("Union") or p1:IsA("CornerWedgePart") or p1:IsA("TrussPart") then
-                    p1.Transparency = 1
-                    p1.Material = "Plastic"
-                    p1.Reflectance = 0
+    end)
+
+    local v5 = tbl.Info:AddLeftGroupbox("Kitsune Island"):AddLabel("Status: ")
+    local str2 = ""
+
+    spawn(function()
+        while task.wait(1) do
+            local kitsuneIsland = game:GetService("Workspace").Map:FindFirstChild("KitsuneIsland")
+            local status = kitsuneIsland and "✅" or "❌"
+
+            if status ~= str2 then
+                v5:SetText("Status: " .. status)
+                str2 = status
+            end
+        end
+    end)
+
+    local v6 = tbl.Info:AddLeftGroupbox("Prehistoric Island"):AddLabel("Status: ")
+    local str3 = ""
+
+    task.spawn(function()
+        while task.wait(1) do
+            local prehistoricIsland = game.Workspace._WorldOrigin.Locations:FindFirstChild("Prehistoric Island")
+            local status = prehistoricIsland and "✅" or "❌"
+
+            if status ~= str3 then
+                v6:SetText("Status: " .. status)
+                str3 = status
+            end
+        end
+    end)
+
+    local v7 = tbl.Info:AddLeftGroupbox("Frozen Dimension"):AddLabel("Status: ")
+    local str4 = ""
+
+    spawn(function()
+        while wait(1) do
+            local frozenDimension = game.Workspace._WorldOrigin.Locations:FindFirstChild("Frozen Dimension")
+            local status = frozenDimension and "✅" or "❌"
+
+            if status ~= str4 then
+                v7:SetText("Status: " .. status)
+                str4 = status
+            end
+        end
+    end)
+
+    local v8 = tbl.Info:AddLeftGroupbox("Rip Indra"):AddLabel("Status: ")
+    local str5 = ""
+
+    spawn(function()
+        while wait(1) do
+            local ripIndraTrueForm = game:GetService("ReplicatedStorage"):FindFirstChild("rip_indra True Form")
+            local status = (ripIndraTrueForm or game:GetService("Workspace").Enemies:FindFirstChild("rip_indra")) and "✅" or "❌"
+
+            if status ~= str5 then
+                v8:SetText("Status: " .. status)
+                str5 = status
+            end
+        end
+    end)
+
+    local v9 = tbl.Info:AddLeftGroupbox("Dough King"):AddLabel("Status: ")
+    local str6 = ""
+
+    spawn(function()
+        while wait(1) do
+            local doughKing = game:GetService("ReplicatedStorage"):FindFirstChild("Dough King")
+            local status = (doughKing or game:GetService("Workspace").Enemies:FindFirstChild("Dough King")) and "✅" or "❌"
+
+            if status ~= str6 then
+                v9:SetText("Status: " .. status)
+                str6 = status
+            end
+        end
+    end)
+
+    local v10 = tbl.Info:AddLeftGroupbox("Full Moon"):AddLabel("")
+
+    task.spawn(function()
+        while task.wait(1) do
+            local sky = game:GetService("Lighting"):FindFirstChildOfClass("Sky")
+            local sky2 = sky or game:GetService("Lighting"):FindFirstChild("Sky")
+            local moonTextureId = sky2 and sky2.MoonTextureId or ""
+            local str7 = "Moon: 0/5"
+
+            if moonTextureId == "http://www.roblox.com/asset/?id=9709149431" then
+                str7 = "Moon: 5/5 (Full Moon) ✅"
+            elseif moonTextureId == "http://www.roblox.com/asset/?id=9709149052" then
+                str7 = "Moon: 4/5"
+            elseif moonTextureId == "http://www.roblox.com/asset/?id=9709143733" then
+                str7 = "Moon: 3/5"
+            elseif moonTextureId == "http://www.roblox.com/asset/?id=9709150401" then
+                str7 = "Moon: 2/5"
+            elseif moonTextureId == "http://www.roblox.com/asset/?id=9709149680" then
+                str7 = "Moon: 1/5"
+            end
+
+            v10:SetText(str7)
+        end
+    end)
+
+    local v11 = tbl.Info:AddLeftGroupbox("Legendary Sword"):AddLabel("Status: ")
+
+    spawn(function()
+        while wait(5) do
+            pcall(function()
+                local tbl2 = {}
+
+                for i, v12 in ipairs({"Shizu", "Saishi", "Oroshi"}) do
+                    if GetWP(v12) then
+                        table.insert(tbl2, v12 .. " ✅")
+                    end
                 end
-                if p1:IsA("Decal") or p1:IsA("Texture") and decalsyeeted then
-                    p1.Transparency = 1
+
+                local setText = v11.SetText
+                local str7 = #tbl2 > 0 and table.concat(tbl2, ", ") or "Not Found"
+                setText(v11, str7)
+            end)
+        end
+    end)
+
+    local v12 = tbl.Info:AddLeftGroupbox("Cake Prince Status"):AddLabel("")
+
+    spawn(function()
+        while wait(1) do
+            local ok, result = pcall(function()
+                return game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("CakePrinceSpawner")
+            end)
+
+            local str7 = "Cake Prince: ✅"
+
+            if ok and type(result) == "string" and string.len(result) >= 86 then
+                str7 = "Killed: " .. string.sub(result, 39, 41)
+            end
+
+            v12:SetText(str7)
+        end
+    end)
+
+    local v13 = tbl.Info:AddLeftGroupbox("Bone"):AddLabel("")
+
+    spawn(function()
+        while wait(1) do
+            pcall(function()
+                local response = game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Bones", "Check")
+                v13:SetText("You Have: " .. tostring(response) .. " Bones")
+            end)
+        end
+    end)
+
+    local rfSubmarineWorkerSpeak = replicated.Modules.Net["RF/SubmarineWorkerSpeak"]
+    local v14 = tbl.Main:AddLeftGroupbox("Select Weapon")
+    GRP_Main_Select_Weapon = v14
+
+    local Select_Weapon = GRP_Main_Select_Weapon:AddDropdown("Select_Weapon", {
+        Text = "Select Weapon",
+        Values = {"Melee", "Sword", "Blox Fruit", "Gun"},
+        Default = "Melee",
+        Callback = function(chooseWP)
+            _G.ChooseWP = chooseWP
+        end,
+    })
+
+    WeaponDropdown = Select_Weapon
+    local Farming = tbl.Main:AddLeftGroupbox("Farming")
+    GRP_Main_Farming = Farming
+
+    local Auto_Farm_Level = GRP_Main_Farming:AddToggle("Auto_Farm_Level", {
+        Text = "Auto Farm Level",
+        Default = false,
+        Callback = function(level)
+            _G.Level = level
+        end,
+    })
+
+    FarmLevel = Auto_Farm_Level
+
+    local Auto_Farm_Nearest = GRP_Main_Farming:AddToggle("Auto_Farm_Nearest", {
+        Text = "Auto Farm Nearest",
+        Default = false,
+        Callback = function(autoFarmNear)
+            _G.AutoFarmNear = autoFarmNear
+        end,
+    })
+
+    ClosetMons = Auto_Farm_Nearest
+
+    local Auto_Factory_Raid = GRP_Main_Farming:AddToggle("Auto_Factory_Raid", {
+        Text = "Auto Factory Raid",
+        Default = false,
+        Callback = function(autoFactory)
+            _G.AutoFactory = autoFactory
+        end,
+    })
+
+    FactoryRaids = Auto_Factory_Raid
+
+    local Auto_Pirate_Raid = GRP_Main_Farming:AddToggle("Auto_Pirate_Raid", {
+        Text = "Auto Pirate Raid",
+        Default = false,
+        Callback = function(autoRaidCastle)
+            _G.AutoRaidCastle = autoRaidCastle
+        end,
+    })
+
+    CastleRaids = Auto_Pirate_Raid
+
+    local Auto_Farm_Ectoplasm = GRP_Main_Farming:AddToggle("Auto_Farm_Ectoplasm", {
+        Text = "Auto Farm Ectoplasm",
+        Default = false,
+        Callback = function(autoEctoplasm)
+            _G.AutoEctoplasm = autoEctoplasm
+        end,
+    })
+
+    Ecto = Auto_Farm_Ectoplasm
+    local Chest = tbl.Main:AddLeftGroupbox("Chest")
+    GRP_Main_Chest = Chest
+
+    local Auto_Farm_Chest = GRP_Main_Chest:AddToggle("Auto_Farm_Chest", {
+        Text = "Auto Farm Chest",
+        Default = false,
+        Callback = function(autoFarmChest)
+            _G.AutoFarmChest = autoFarmChest
+        end,
+    })
+
+    ChestTW = Auto_Farm_Chest
+
+    local Auto_Chest_Bypass = GRP_Main_Chest:AddToggle("Auto_Chest_Bypass", {
+        Text = "Auto Chest Bypass",
+        Default = false,
+        Callback = function(autoChestBP)
+            _G.AutoChestBP = autoChestBP
+
+            if autoChestBP then
+                local localPlayer = game:GetService("Players").LocalPlayer
+                local flag = false
+                local tbl2 = {}
+                local flag2 = true
+
+                local function fn()
+                    if not localPlayer.Character then
+                        localPlayer.CharacterAdded:Wait()
+                    end
+
+                    localPlayer.Character:WaitForChild("HumanoidRootPart")
+                    return localPlayer.Character
                 end
-                if (p1:IsA("ParticleEmitter") or p1:IsA("Trail")) and p1.Parent.Name ~= "RelicFire" then
-                    p1.Enabled = false
-                    p1.Lifetime = NumberRange.new(0)
+
+                local function fn2()
+                    if flag2 then
+                        flag2 = false
+
+                        for k, descendant in pairs(game:GetDescendants()) do
+                            if descendant.Name:find("Chest") and descendant.ClassName == "Part" then
+                                table.insert(tbl2, descendant)
+                            end
+                        end
+                    end
+
+                    local tbl3 = {}
+
+                    for k, v15 in pairs(tbl2) do
+                        if v15:FindFirstChild("TouchInterest") then
+                            table.insert(tbl3, v15)
+                        end
+                    end
+
+                    local lowerTorso = fn().LowerTorso
+
+                    table.sort(tbl3, function(arg, arg2)
+                        local flag3 = (lowerTorso.Position - arg.Position).Magnitude < (lowerTorso.Position - arg2.Position).Magnitude
+                        return flag3
+                    end)
+
+                    return tbl3
                 end
-                if p1:IsA("Explosion") then
-                    p1.Enabled = false
-                    p1.BlastPressure = 1
-                    p1.BlastRadius = 1
+
+                local function fn3()
+                    if flag then
+                        return
+                    end
+                    flag = true
+
+                    task.spawn(function()
+                        while _G.AutoChestBP and localPlayer.Character and localPlayer.Character.Parent do
+                            local v15 = fn2()
+
+                            if #v15 > 0 then
+                                fn().HumanoidRootPart.CFrame = v15[1].CFrame
+                            end
+
+                            task.wait(0.1)
+                        end
+
+                        flag = false
+                    end)
                 end
-                if p1:IsA("Fire") or p1:IsA("SpotLight") or p1:IsA("Smoke") or p1:IsA("Sparkles") then
-                    p1.Enabled = false
+
+                localPlayer.CharacterAdded:Connect(function()
+                    fn()
+                    task.wait(0.5)
+
+                    if _G.AutoChestBP then
+                        fn3()
+                    end
+                end)
+
+                fn3()
+            end
+        end,
+    })
+
+    ChestBP = Auto_Chest_Bypass
+
+    local Stop_Items = GRP_Main_Chest:AddToggle("Stop_Items", {
+        Text = "Stop Farm for FOD & Chalice",
+        Default = true,
+        Callback = function(stopWhenChalice)
+            _G.StopWhenChalice = stopWhenChalice
+        end,
+    })
+
+    StopI = Stop_Items
+    local Berry_ = tbl.Main:AddLeftGroupbox("Berry")
+    GRP_Main_Collect_Berry = Berry_
+
+    local Auto_Farm_Berry = GRP_Main_Collect_Berry:AddToggle("Auto_Farm_Berry", {
+        Text = "Auto Farm Berry",
+        Default = false,
+        Callback = function(autoBerry)
+            _G.AutoBerry = autoBerry
+        end,
+    })
+
+    Berry = Auto_Farm_Berry
+
+    local v15 = GRP_Main_Collect_Berry:AddToggle("Auto_Farm_Berry_+_Hop", {
+        Text = "Auto Farm Berry + Hop",
+        Default = false,
+        Callback = function(autoBerryH)
+            _G.AutoBerryH = autoBerryH
+        end,
+    })
+
+    BerryH = v15
+    local v16 = tbl.Main:AddLeftGroupbox("Farm Mob")
+    GRP_Main_Farm_Mob = v16
+
+    local v17 = (function()
+        if Core and Core.GetMobs then
+            return Core.GetMobs()
+        end
+
+        if getgenv().GetMobs then
+            return getgenv().GetMobs()
+        end
+        local tbl2 = {}
+        local islandData = getgenv().IslandData
+        local island = islandData or IslandData
+
+        if not island then
+            local v17 = Core
+            island = v17 and Core.Island
+        end
+
+        if not island then
+            local v17 = World1
+            local v18 = v17
+
+            if v17 then
+                local sea1Islands = getgenv().Sea1_Islands
+                v18 = sea1Islands or Sea1_Islands
+            end
+
+            if not v18 then
+                local v19 = World2
+                v18 = v19
+
+                if v19 then
+                    local sea2Islands = getgenv().Sea2_Islands
+                    v18 = sea2Islands or Sea2_Islands
                 end
-                if p1:IsA("MeshPart") then
-                    p1.Transparency = 1
-                    p1.Material = "Plastic"
-                    p1.Reflectance = 0
-                    p1.TextureID = 1.0385902758728956e+16
+            end
+
+            if not v18 then
+                local v19 = World3
+                v18 = v19
+
+                if v19 then
+                    local sea3Islands = getgenv().Sea3_Islands
+                    v18 = sea3Islands or Sea3_Islands
+                end
+            end
+
+            island = v18
+        end
+
+        if island then
+            local v17, v18, v19 = pairs(island)
+            local v20 = v19
+            local v21 = v17
+            local v22 = v18
+
+            while true do
+                local v23, v24 = v21(v22, v20)
+                if v23 == nil then
+                    break
+                end
+                v20 = v23
+
+                if v24.Mobs then
+                    for i, mob in ipairs(v24.Mobs) do
+                        if not table.find(tbl2, mob) then
+                            table.insert(tbl2, mob)
+                        end
+                    end
+
+                    v20 = v23
+                end
+            end
+
+            table.sort(tbl2)
+        end
+
+        return tbl2
+    end)()
+
+    local tbl2 = v17
+
+    if #v17 == 0 then
+        tbl2 = {"Bandit"}
+    end
+
+    GRP_Main_Farm_Mob:AddDropdown("Select_Mob", {
+        Text = "Select Mob",
+        Values = tbl2,
+        Default = 1,
+        Callback = function(selectMob)
+            getgenv().SelectMob = selectMob
+        end,
+    })
+
+    GRP_Main_Farm_Mob:AddToggle("Auto_Kill_Mob", {
+        Text = "Auto Farm Mob",
+        Default = false,
+        Callback = function(autoKillMob)
+            _G.AutoKillMob = autoKillMob
+        end,
+    })
+
+    local v18 = tbl.Main:AddLeftGroupbox("Farm Island")
+    GRP_Main_Farm_All_Island = v18
+
+    local v19 = (function()
+        local tbl3 = {}
+        local islandData = getgenv().IslandData
+        local island = islandData or IslandData
+
+        if not island then
+            local v19 = Core
+            island = v19 and Core.Island
+        end
+
+        if not island then
+            local v19 = World1
+            local v20 = v19
+
+            if v19 then
+                local sea1Islands = getgenv().Sea1_Islands
+                v20 = sea1Islands or Sea1_Islands
+            end
+
+            if not v20 then
+                local v21 = World2
+                v20 = v21
+
+                if v21 then
+                    local sea2Islands = getgenv().Sea2_Islands
+                    v20 = sea2Islands or Sea2_Islands
+                end
+            end
+
+            if not v20 then
+                local v21 = World3
+                v20 = v21
+
+                if v21 then
+                    local sea3Islands = getgenv().Sea3_Islands
+                    v20 = sea3Islands or Sea3_Islands
+                end
+            end
+
+            island = v20
+        end
+
+        if island then
+            for k in pairs(island) do
+                table.insert(tbl3, k)
+            end
+
+            table.sort(tbl3)
+        end
+
+        return tbl3
+    end)()
+
+    local tbl3 = v19
+
+    if #v19 == 0 then
+        tbl3 = {"Pirates"}
+    end
+
+    GRP_Main_Farm_All_Island:AddDropdown("Select_Island", {
+        Text = "Select Island",
+        Values = tbl3,
+        Default = 1,
+        Callback = function(selectIsland)
+            _G.SelectIsland = selectIsland
+        end,
+    })
+
+    GRP_Main_Farm_All_Island:AddToggle("Auto_Farm_All_Island", {
+        Text = "Auto Farm Island",
+        Default = false,
+        Callback = function(autoFarmIsland)
+            _G.AutoFarmIsland = autoFarmIsland
+        end,
+    })
+
+    local v20 = tbl.Main:AddLeftGroupbox("Elite Hunter")
+    GRP_Main_Farm_Elite_Hunter = v20
+    local v21 = GRP_Main_Farm_Elite_Hunter:AddLabel("Elite Spawn: Status: ")
+
+    spawn(function()
+        local str7 = ""
+
+        while wait(1) do
+            local diablo = game:GetService("ReplicatedStorage"):FindFirstChild("Diablo")
+            local str8 = (diablo or game:GetService("ReplicatedStorage"):FindFirstChild("Deandre") or game:GetService("ReplicatedStorage"):FindFirstChild("Urban") or game:GetService("Workspace").Enemies:FindFirstChild("Diablo") or game:GetService("Workspace").Enemies:FindFirstChild("Deandre") or game:GetService("Workspace").Enemies:FindFirstChild("Urban")) and "✅" or "❌"
+
+            local ok, result = pcall(function()
+                return game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("EliteHunter", "Progress")
+            end)
+
+            local n = result
+
+            if not ok or not result then
+                n = 0
+            end
+
+            if str8 ~= str7 then
+                v21:SetText("Elite Spawn: Status: " .. str8 .. " (" .. n .. ")")
+                str7 = str8
+            end
+        end
+    end)
+
+    local Auto_Farm_Elite = GRP_Main_Farm_Elite_Hunter:AddToggle("Auto_Farm_Elite", {
+        Text = "Auto Farm Elite Hunter",
+        Default = false,
+        Callback = function(farmEliteHunt)
+            _G.FarmEliteHunt = farmEliteHunt
+        end,
+    })
+
+    EliteQ = Auto_Farm_Elite
+
+    local v22 = GRP_Main_Farm_Elite_Hunter:AddToggle("Auto_Farm_Elite_+_Hop", {
+        Text = "Auto Farm Elite Hunter + Hop",
+        Default = false,
+        Callback = function(farmEliteHuntH)
+            _G.FarmEliteHuntH = farmEliteHuntH
+        end,
+    })
+
+    EliteH = v22
+    local v23 = tbl.Main:AddLeftGroupbox("Rip Indra")
+    GRP_Main_Farm_Rip_Indra = v23
+
+    GRP_Main_Farm_Rip_Indra:AddToggle("Auto_Attack_Rip_Indra", {
+        Text = "Auto Farm Rip Indra",
+        Default = false,
+        Callback = function(attackRipIndra)
+            _G.AttackRipIndra = attackRipIndra
+        end,
+    })
+
+    GRP_Main_Farm_Rip_Indra:AddToggle("Auto_Unlocked_Haki", {
+        Text = "Auto Unlocked Haki",
+        Default = false,
+        Callback = function(autoUnHaki)
+            _G.AutoUnHaki = autoUnHaki
+        end,
+    })
+
+    local v24 = tbl.Main:AddLeftGroupbox("Cake Prince")
+    GRP_Main_Farming_Cake = v24
+    local v25 = GRP_Main_Farming_Cake:AddLabel("")
+
+    spawn(function()
+        while wait(0.2) do
+            pcall(function()
+                local v26 = string.match(replicated.Remotes.CommF_:InvokeServer("CakePrinceSpawner"), "%d+")
+
+                if v26 then
+                    local setText = v25.SetText
+                    local n = 500 - tonumber(v26)
+                    local killed = n or 0
+                    setText(v25, "Killed : " .. killed)
                 end
             end)
+        end
+    end)
+
+    local Auto_Farm_Cake_Prince = GRP_Main_Farming_Cake:AddToggle("Auto_Farm_Cake_Prince", {
+        Text = "Auto Farm Cake Prince",
+        Default = false,
+        Callback = function(autoCakePrince)
+            _G.Auto_Cake_Prince = autoCakePrince
+        end,
+    })
+
+    Cake = Auto_Farm_Cake_Prince
+
+    local Accept_Quests = GRP_Main_Farming_Cake:AddToggle("Accept_Quests", {
+        Text = "Accept Quests",
+        Default = false,
+        Callback = function(acceptQuestBoss)
+            _G.AcceptQuestBoss = acceptQuestBoss
+        end,
+    })
+
+    CakeQ = Accept_Quests
+
+    local Auto_Summon_Cake_Prince = GRP_Main_Farming_Cake:AddToggle("Auto_Summon_Cake_Prince", {
+        Text = "Auto Summon Cake Prince",
+        Default = false,
+        Callback = function(autoSpawnCP)
+            _G.AutoSpawnCP = autoSpawnCP
+        end,
+    })
+
+    CakeSM = Auto_Summon_Cake_Prince
+
+    GRP_Main_Farming_Cake:AddToggle("Auto_Farm_Dough_King", {
+        Text = "Auto Farm Dough King",
+        Default = false,
+        Callback = function(autoAttackDoughKing)
+            _G.AutoAttackDoughKing = autoAttackDoughKing
+        end,
+    })
+
+    GRP_Main_Farming_Cake:AddToggle("Auto_Dough_King_[Fully]", {
+        Text = "Auto Farm Dough King Fully",
+        Default = false,
+        Callback = function(autoDoughKing)
+            _G.AutoDoughKing = autoDoughKing
+        end,
+    })
+
+    GRP_Main_Farming_Cake:AddToggle("Auto_Farm_Dough_King_+_Hop", {
+        Text = "Auto Farm Dough King + Hop",
+        Default = false,
+        Callback = function(autoHopDough)
+            _G.AutoHop_Dough = autoHopDough
+        end,
+    })
+
+    local Bone = tbl.Main:AddLeftGroupbox("Bone")
+    GRP_Main_Farming_Bone = Bone
+    local v26 = GRP_Main_Farming_Bone:AddLabel("")
+
+    spawn(function()
+        while wait(1) do
+            local response = game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Bones", "Check")
+            local n = response or 0
+            v26:SetText("You Have: " .. tostring(n) .. " Bones")
+            v13:SetText("You Have: " .. tostring(n) .. " Bones")
+        end
+    end)
+
+    GRP_Main_Farming_Bone:AddToggle("Auto_Farm_Bone", {
+        Text = "Auto Farm Bone",
+        Default = false,
+        Callback = function(autoFarmBone)
+            _G.AutoFarm_Bone = autoFarmBone
+        end,
+    })
+
+    local Accept_Quests2 = GRP_Main_Farming_Bone:AddToggle("Accept_Quests", {
+        Text = "Accept Quests",
+        Default = false,
+        Callback = function(autoQuestBone)
+            _G.Auto_Quest_Bone = autoQuestBone
+        end,
+    })
+
+    BoneQ = Accept_Quests2
+
+    local Auto_Random_Bones = GRP_Main_Farming_Bone:AddToggle("Auto_Random_Bones", {
+        Text = "Auto Random Bones",
+        Default = false,
+        Callback = function(randomBone)
+            _G.RandomBone = randomBone
+        end,
+    })
+
+    RanBone = Auto_Random_Bones
+
+    GRP_Main_Farming_Bone:AddToggle("Auto_Soul_Reaper", {
+        Text = "Auto Soul Reaper",
+        Default = false,
+        Callback = function(soulReaper)
+            _G.SoulReaper = soulReaper
+        end,
+    })
+
+    local Auto_Try_Luck_Gravestone = GRP_Main_Farming_Bone:AddToggle("Auto_Try_Luck_Gravestone", {
+        Text = "Auto Try Luck Gravestone",
+        Default = false,
+        Callback = function(luckBone)
+            _G.LuckBone = luckBone
+        end,
+    })
+
+    Lucky = Auto_Try_Luck_Gravestone
+
+    local Auto_Pray_Gravestone = GRP_Main_Farming_Bone:AddToggle("Auto_Pray_Gravestone", {
+        Text = "Auto Pray Gravestone",
+        Default = false,
+        Callback = function(autoPrayBone)
+            _G.AutoPrayBone = autoPrayBone
+        end,
+    })
+
+    Pray = Auto_Pray_Gravestone
+    local v27 = tbl.Main:AddLeftGroupbox("Tyrant of the Skies")
+    GRP_Main_Tyrant_of_the_Skies = v27
+    local v28 = GRP_Main_Tyrant_of_the_Skies:AddLabel("Status : ")
+    local str7 = ""
+
+    spawn(function()
+        while wait(1) do
+            local tyrantOfTheSkies = game:GetService("ReplicatedStorage"):FindFirstChild("Tyrant of the Skies")
+            local status = (tyrantOfTheSkies or game:GetService("Workspace").Enemies:FindFirstChild("Tyrant of the Skies")) and "✅" or "❌"
+
+            if status ~= str7 then
+                v28:SetText("Status : " .. status)
+                str7 = status
+            end
+        end
+    end)
+
+    local v29 = GRP_Main_Tyrant_of_the_Skies:AddLabel("Destroyed Cannons : 0/3")
+
+    spawn(function()
+        while wait(1) do
+            pcall(function()
+                local n = 0
+
+                if Brazier1 then
+                    n = 1
+                end
+
+                if Brazier2 then
+                    n = n + 1
+                end
+
+                if Brazier3 then
+                    n = n + 1
+                end
+
+                v29:SetText("Destroyed Cannons : " .. n .. "/3")
+            end)
+        end
+    end)
+
+    local Auto_Farm_Boss_TOTS = GRP_Main_Tyrant_of_the_Skies:AddToggle("Auto_Farm_Boss_TOTS", {
+        Text = "Auto Farm Tyrant of the Skies",
+        Default = false,
+        Callback = function(bossTots)
+            _G.BossTots = bossTots
+        end,
+    })
+
+    FarmTyrant = Auto_Farm_Boss_TOTS
+
+    local Auto_Summon_Boss = GRP_Main_Tyrant_of_the_Skies:AddToggle("Auto_Summon_Boss", {
+        Text = "Auto Summon Tyrant of the Skies",
+        Default = false,
+        Callback = function(phaBinh)
+            _G.PhaBinh = phaBinh
+        end,
+    })
+
+    FarmPhaBinh = Auto_Summon_Boss
+    local v30 = tbl.Main:AddLeftGroupbox("Farm Material")
+    GRP_Main_Farm_Material = v30
+
+    local Select_Material = GRP_Main_Farm_Material:AddDropdown("Select_Material", {
+        Text = "Select Material",
+        Values = MaterialList,
+        Default = 1,
+        Callback = function(arg)
+            SelectMaterial = arg
+
+            if MaterialMon then
+                MaterialMon()
+            end
+        end,
+    })
+
+    SelectMaterialDropdown = Select_Material
+
+    local Auto_Farm_Materials = GRP_Main_Farm_Material:AddToggle("Auto_Farm_Materials", {
+        Text = "Auto Farm Materials",
+        Default = false,
+        Callback = function(autoMaterial)
+            _G.AutoMaterial = autoMaterial
+        end,
+    })
+
+    Toggle = Auto_Farm_Materials
+    local v31 = tbl.Main:AddLeftGroupbox("Farm Boss")
+    GRP_Main_Farm_Boss = v31
+
+    local Select_Boss = GRP_Main_Farm_Boss:AddDropdown("Select_Boss", {
+        Text = "Select Boss",
+        Values = BossList,
+        Default = 1,
+        Callback = function(findBoss)
+            _G.FindBoss = findBoss
+        end,
+    })
+
+    SelectBossDropdown = Select_Boss
+
+    local Auto_Farm_Boss = GRP_Main_Farm_Boss:AddToggle("Auto_Farm_Boss", {
+        Text = "Auto Farm Boss",
+        Default = false,
+        Callback = function(autoFarmBoss)
+            _G.AutoFarmBoss = autoFarmBoss
+        end,
+    })
+
+    FarmBoss = Auto_Farm_Boss
+
+    local Accept_Quests3 = GRP_Main_Farm_Boss:AddToggle("Accept_Quests", {
+        Text = "Accept Quests",
+        Default = true,
+        Callback = function(acceptQuestBoss)
+            _G.AcceptQuestBoss = acceptQuestBoss
+        end,
+    })
+
+    BossQ = Accept_Quests3
+
+    local Auto_Farm_All_Boss = GRP_Main_Farm_Boss:AddToggle("Auto_Farm_All_Boss", {
+        Text = "Auto Farm All Boss",
+        Default = false,
+        Callback = function(autoFarmBossAll)
+            _G.AutoFarmBossAll = autoFarmBossAll
+        end,
+    })
+
+    FarmAllBoss = Auto_Farm_All_Boss
+    local Mastery = tbl.Main:AddLeftGroupbox("Mastery")
+    _G.SelectIslandMastery = "Cake"
+    getgenv().SelectIslandMastery = "Cake"
+
+    Mastery:AddDropdown("Choose_Location_Mastery", {
+        Text = "Choose Location",
+        Values = {"Cake", "Bone", "Selected Mob"},
+        Default = 1,
+        Callback = function(selectIslandMastery)
+            _G.SelectIslandMastery = selectIslandMastery
+            getgenv().SelectIslandMastery = selectIslandMastery
+        end,
+    })
+
+    local v32 = Mastery:AddSlider({
+        Text = "Health Percentage",
+        Min = 10,
+        Max = 100,
+        Default = 70,
+        Rounding = 0,
+        Callback = function(masteryHealthPct)
+            _G.MasteryHealthPct = masteryHealthPct
+            HealthM = masteryHealthPct
+        end,
+    })
+
+    MasterySlider = v32
+    local v33 = _G
+    local selectedMasterySkills = _G.SelectedMasterySkills
+    local v34 = selectedMasterySkills
+
+    if not selectedMasterySkills then
+        local tbl4 = {}
+        v34 = tbl4
+        tbl4.Z = true
+        tbl4.X = true
+        tbl4.C = true
+        tbl4.V = true
+        tbl4.F = true
+    end
+
+    v33.SelectedMasterySkills = v34
+
+    Mastery:AddDropdown("Select_Skill_Mastery", {
+        Text = "Select Skill Mastery",
+        Values = {"Z", "X", "C", "V", "F"},
+        Multi = true,
+        Callback = function(selectedMasterySkills2, arg)
+            if type(selectedMasterySkills2) == "string" and type(arg) == "boolean" then
+                if type(_G.SelectedMasterySkills) ~= "table" then
+                    _G.SelectedMasterySkills = {Z = true, X = true, C = true, V = true, F = true}
+                end
+
+                _G.SelectedMasterySkills[selectedMasterySkills2] = arg
+            elseif type(selectedMasterySkills2) == "table" then
+                _G.SelectedMasterySkills = selectedMasterySkills2
+            end
+        end,
+    })
+
+    Mastery:AddToggle("Auto_Mastery_Fruits", {
+        Text = "Auto Mastery Fruits",
+        Default = false,
+        Callback = function(farmMasteryDev)
+            _G.FarmMastery_Dev = farmMasteryDev
+            _G.Auto_Fruit_Mastery = farmMasteryDev
+        end,
+    })
+
+    Mastery:AddToggle("Auto_Mastery_Gun", {
+        Text = "Auto Mastery Gun",
+        Default = false,
+        Callback = function(farmMasteryG)
+            _G.FarmMastery_G = farmMasteryG
+            _G.Auto_Gun_Mastery = farmMasteryG
+        end,
+    })
+
+    Mastery:AddToggle("Auto_Mastery_All_Sword", {
+        Text = "Auto Mastery All Sword",
+        Default = false,
+        Callback = function(farmMasteryS)
+            _G.FarmMastery_S = farmMasteryS
+            _G.Auto_Mastery_All_Sword = farmMasteryS
+        end,
+    })
+
+    local v35 = tbl.Settings:AddLeftGroupbox("Settings / Configure")
+    GRP_Settings_Settings_Configure = v35
+
+    local Fast_Attack = GRP_Settings_Settings_Configure:AddToggle("Fast_Attack", {
+        Text = "Fast Attack",
+        Default = true,
+        Callback = function(seriality)
+            _G.Seriality = seriality
+        end,
+    })
+
+    Initialize = Fast_Attack
+
+    local Bring_Mobs = GRP_Settings_Settings_Configure:AddToggle("Bring_Mobs", {
+        Text = "Bring Mobs",
+        Default = true,
+        Callback = function(arg)
+            _B = arg
+        end,
+    })
+
+    Bringmob = Bring_Mobs
+
+    GRP_Settings_Settings_Configure:AddToggle("Auto_Hop_Server_with_time", {
+        Text = "Auto Hop Server with time",
+        Default = false,
+        Callback = function(autoHopServer)
+            _G.AutoHopServer = autoHopServer
+
+            if not autoHopServer then
+                _G.HopTimer = nil
+            end
+        end,
+    })
+
+    GRP_Settings_Settings_Configure:AddSlider({
+        Text = "Hop Delay (Minutes)",
+        Min = 5,
+        Max = 120,
+        Default = 30,
+        Rounding = 0,
+        Callback = function(arg)
+            _G.HopDelay = arg * 60
+        end,
+    })
+
+    GRP_Settings_Settings_Configure:AddToggle("Auto_Set_Spawn_Point", {
+        Text = "Auto Set Spawn Point",
+        Default = false,
+        Callback = function(set)
+            getgenv().Set = set
+
+            if set then
+                pcall(function()
+                    game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("SetSpawnPoint")
+                end)
+            end
+        end,
+    })
+
+    local Auto_Turn_on_Buso = GRP_Settings_Settings_Configure:AddToggle("Auto_Turn_on_Buso", {
+        Text = "Auto Turn on Buso",
+        Default = true,
+        Callback = function(arg)
+            Boud = arg
+        end,
+    })
+
+    BusuAura = Auto_Turn_on_Buso
+
+    GRP_Settings_Settings_Configure:AddToggle("Auto_Haki_Observation", {
+        Text = "Auto Haki Observation",
+        Default = false,
+        Callback = function(observation)
+            getgenv().Observation = observation
+        end,
+    })
+
+    local AutoTurnonRaceV3 = GRP_Settings_Settings_Configure:AddToggle("AutoTurnonRaceV3", {
+        Text = "Auto Turn on Race V3",
+        Default = false,
+        Callback = function(raceClickAutov3)
+            _G.RaceClickAutov3 = raceClickAutov3
+        end,
+    })
+
+    RaceV3Aura = AutoTurnonRaceV3
+
+    local Auto_Turn_on_Race_V4 = GRP_Settings_Settings_Configure:AddToggle("Auto_Turn_on_Race_V4", {
+        Text = "Auto Turn on Race V4",
+        Default = false,
+        Callback = function(raceClickAutov4)
+            _G.RaceClickAutov4 = raceClickAutov4
+        end,
+    })
+
+    RaceV4Aura = Auto_Turn_on_Race_V4
+
+    local Auto_Turn_on_Spin__xyz = GRP_Settings_Settings_Configure:AddToggle("Auto_Turn_on_Spin__xyz", {
+        Text = "Auto Turn on Spin xyz",
+        Default = false,
+        Callback = function(arg)
+            RandomCFrame = arg
+        end,
+    })
+
+    RandomAround = Auto_Turn_on_Spin__xyz
+
+    local Safe_Mode = GRP_Settings_Settings_Configure:AddToggle("Safe_Mode", {
+        Text = "Safe Mode",
+        Default = false,
+        Callback = function(safemode)
+            _G.Safemode = safemode
+        end,
+    })
+
+    SafeModes = Safe_Mode
+
+    local Remove_Hit_VFX = GRP_Settings_Settings_Configure:AddToggle("Remove_Hit_VFX", {
+        Text = "Remove Hit VFX",
+        Default = false,
+        Callback = function(destroyHit)
+            _G.DestroyHit = destroyHit
+        end,
+    })
+
+    DisableHitVFX = Remove_Hit_VFX
+
+    local v36 = GRP_Settings_Settings_Configure:AddToggle("Remove_Death_&_Respawned_VFX", {
+        Text = "Remove Death & Respawned VFX",
+        Default = false,
+        Callback = function(arg)
+            RDeath = arg
+        end,
+    })
+
+    RmvVFX = v36
+
+    local Disable_Notify = GRP_Settings_Settings_Configure:AddToggle("Disable_Notify", {
+        Text = "Disable Notify",
+        Default = false,
+        Callback = function(arg)
+            RemoveDamage = arg
+        end,
+    })
+
+    DisblesNotify = Disable_Notify
+
+    GRP_Settings_Settings_Configure:AddToggle("Anti_AFK", {
+        Text = "Anti AFK",
+        Default = true,
+        Callback = function(arg)
+            if arg then
+                local VirtualUser = game:GetService("VirtualUser")
+
+                repeat
+                    wait()
+                until game:IsLoaded()
+
+                game:GetService("Players").LocalPlayer.Idled:Connect(function()
+                    VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+                    wait(1)
+                    VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+                end)
+            end
+        end,
+    })
+
+    GRP_Settings_Settings_Configure:AddToggle("Auto_Anti_-_Admin_Join_Server", {
+        Text = "Auto Anti - Admin Join Server",
+        Default = true,
+        Callback = function(hopServerAdmin)
+            getgenv().HopServerAdmin = hopServerAdmin
+        end,
+    })
+
+    GRP_Settings_Settings_Configure:AddToggle("No_Clip", {
+        Text = "No Clip",
+        Default = false,
+        Callback = function(noClip)
+            getgenv().NoClip = noClip
+        end,
+    })
+
+    local Fishing = tbl.Fish:AddLeftGroupbox("Fishing")
+    GRP_Fish_Fishing = Fishing
+
+    GRP_Fish_Fishing:AddDropdown("Select_Fishing_Rod", {
+        Text = "Select Fishing Rod",
+        Values = {
+            "Fishing Rod",
+            "Gold Rod",
+            "Shark Rod",
+            "Shell Rod",
+            "Treasure Rod",
+        },
+        Default = "Fishing Rod",
+        Callback = function(selectedRod)
+            _G.SelectedRod = selectedRod
+        end,
+    })
+
+    local Select_Bait = GRP_Fish_Fishing:AddDropdown("Select_Bait", {
+        Text = "Select Bait",
+        Values = {
+            "Basic Bait",
+            "Kelp Bait",
+            "Good Bait",
+            "Abyssal Bait",
+            "Frozen Bait",
+            "Epic Bait",
+            "Carnivore Bait",
+        },
+        Default = "Basic Bait",
+        Callback = function(selectedBait)
+            _G.SelectedBait = selectedBait
+
+            if _G.AutoBuyBait then
+                pcall(function()
+                    Remotes.RFCraft:InvokeServer("Craft", _G.SelectedBait, {})
+                end)
+            end
+        end,
+    })
+
+    BaitDropdown = Select_Bait
+
+    local Auto_Buy_Bait = GRP_Fish_Fishing:AddToggle("Auto_Buy_Bait", {
+        Text = "Auto Buy Bait",
+        Default = false,
+        Callback = function(autoBuyBait)
+            _G.AutoBuyBait = autoBuyBait
+
+            if autoBuyBait then
+                pcall(function()
+                    Remotes.RFCraft:InvokeServer("Craft", _G.SelectedBait, {})
+                end)
+            end
+        end,
+    })
+
+    BuyBaitToggle = Auto_Buy_Bait
+
+    local Auto_Fishing = GRP_Fish_Fishing:AddToggle("Auto_Fishing", {
+        Text = "Auto Fishing",
+        Default = false,
+        Callback = function(autoFishing)
+            _G.AutoFishing = autoFishing
+        end,
+    })
+
+    FishingToggle = Auto_Fishing
+
+    local Auto_Sell_Fish = GRP_Fish_Fishing:AddToggle("Auto_Sell_Fish", {
+        Text = "Auto Sell Fish",
+        Default = false,
+        Callback = function(autoSellFish)
+            _G.AutoSellFish = autoSellFish
+
+            if autoSellFish then
+                pcall(function()
+                    Remotes.RFJobsRemoteFunction:InvokeServer("FishingNPC", "SellFish")
+                end)
+            end
+        end,
+    })
+
+    SellFishToggle = Auto_Sell_Fish
+
+    local Auto_Quest_Fishing = GRP_Fish_Fishing:AddToggle("Auto_Quest_Fishing", {
+        Text = "Auto Quest Fishing",
+        Default = false,
+        Callback = function(autoFishingQuest)
+            _G.AutoFishingQuest = autoFishingQuest
+        end,
+    })
+
+    FishingQ = Auto_Quest_Fishing
+
+    local Auto_Complete_Quest = GRP_Fish_Fishing:AddToggle("Auto_Complete_Quest", {
+        Text = "Auto Complete Quest",
+        Default = false,
+        Callback = function(autoQuestComplete)
+            _G.AutoQuestComplete = autoQuestComplete
+
+            if autoQuestComplete then
+                pcall(function()
+                    Remotes.RFJobsRemoteFunction:InvokeServer("FishingNPC", "FinishQuest")
+                end)
+            end
+        end,
+    })
+
+    QuestToggle = Auto_Complete_Quest
+
+    local Auto_Spam_Skill_Z = GRP_Fish_Fishing:AddToggle("Auto_Spam_Skill_Z", {
+        Text = "Auto Spam Skill Z",
+        Default = false,
+        Callback = function(autoSkillZ)
+            _G.AutoSkillZ = autoSkillZ
+        end,
+    })
+
+    SpamSkillZ = Auto_Spam_Skill_Z
+    local v37 = tbl.Quests:AddLeftGroupbox("Auto Sea")
+    GRP_Quests_Auto_Quest_Sea_2 = v37
+
+    local Auto_Quest_Sea_2 = GRP_Quests_Auto_Quest_Sea_2:AddToggle("Auto_Quest_Sea_2", {
+        Text = "Auto Quest Sea 2",
+        Default = false,
+        Callback = function(travelDres)
+            _G.TravelDres = travelDres
+        end,
+    })
+
+    TravelDress = Auto_Quest_Sea_2
+
+    local Auto_Quest_Sea_3 = GRP_Quests_Auto_Quest_Sea_2:AddToggle("Auto_Quest_Sea_3", {
+        Text = "Auto Quest Sea 3",
+        Default = false,
+        Callback = function(autoZou)
+            _G.AutoZou = autoZou
+        end,
+    })
+
+    Zou = Auto_Quest_Sea_3
+    local v38 = tbl.Quests:AddLeftGroupbox("Tushita + Yama")
+    GRP_Quests_Tushita_Yama = v38
+
+    local Auto_Tushita_Sword = GRP_Quests_Tushita_Yama:AddToggle("Auto_Tushita_Sword", {
+        Text = "Auto Tushita Sword",
+        Default = false,
+        Callback = function(autoTushita)
+            _G.Auto_Tushita = autoTushita
+        end,
+    })
+
+    Q = Auto_Tushita_Sword
+
+    local Auto_Yama_Sword = GRP_Quests_Tushita_Yama:AddToggle("Auto_Yama_Sword", {
+        Text = "Auto Yama Sword",
+        Default = false,
+        Callback = function(autoYama)
+            _G.Auto_Yama = autoYama
+        end,
+    })
+
+    Q = Auto_Yama_Sword
+    local v39 = tbl.Quests:AddLeftGroupbox("Skull Guitar")
+    GRP_Quests_Skull_Guitars_Misc = v39
+    local v40 = GRP_Quests_Skull_Guitars_Misc:AddLabel("Skull Guitar Quests")
+
+    spawn(function()
+        while wait(0.2) do
+            pcall(function()
+                if Quest1 == true then
+                    v40:SetText("Quest Number : Quest1")
+                elseif Quest2 == true then
+                    v40:SetText("Quest Number : Quest2")
+                elseif Quest3 == true then
+                    v40:SetText("Quest Number : Quest3")
+                elseif Quest4 == true then
+                    v40:SetText("Quest Number : Quest4")
+                elseif GetWP and GetWP("Skull Guitar") then
+                    v40:SetText("Quest Number : Collect!!")
+                else
+                    v40:SetText("Quest Number : No Quest!!")
+                end
+            end)
+        end
+    end)
+
+    GRP_Quests_Skull_Guitars_Misc:AddToggle("Auto_Skull_Guitar", {
+        Text = "Auto Skull Guitar",
+        Default = false,
+        Callback = function(autoSoulGuitar)
+            _G.Auto_Soul_Guitar = autoSoulGuitar
+        end,
+    })
+
+    GRP_Quests_Skull_Guitars_Misc:AddToggle("Auto_Farm_Material_Skull_Guitar", {
+        Text = "Auto Farm Material Skull Guitar",
+        Default = false,
+        Callback = function(autoMatSoul)
+            _G.AutoMatSoul = autoMatSoul
+        end,
+    })
+
+    local v41 = tbl.Quests:AddLeftGroupbox("Cursed Dual Katana")
+    GRP_Quests_Cursed_Dual_Katana = v41
+    local v42 = GRP_Quests_Cursed_Dual_Katana:AddLabel("Number Cursed dual katana quests")
+
+    spawn(function()
+        while wait(0.2) do
+            if QuestYama_1 == true then
+                v42:SetText("Quest Numbers : yama quest 1")
+            elseif QuestYama_2 == true then
+                v42:SetText("Quest Numbers : yama quest 2")
+            elseif QuestYama_3 == true then
+                v42:SetText("Quest Numbers : yama quest 3")
+            elseif QuestTushita_1 == true then
+                v42:SetText("Quest Numbers : tushita quest 1")
+            elseif QuestTushita_2 == true then
+                v42:SetText("Quest Numbers : tushita quest 2")
+            elseif GetWP and GetWP("Cursed Dual Katana") then
+                v42:SetText("Quest Numbers : CDK done!!")
+            end
+        end
+    end)
+
+    local v43 = GRP_Quests_Cursed_Dual_Katana:AddToggle("Auto_Get_CDK_[_Last_Quest_]", {
+        Text = "Auto Get CDK Last Quest",
+        Default = false,
+        Callback = function(cdk)
+            _G.CDK = cdk
+        end,
+    })
+
+    Q = v43
+
+    local Auto_Yama_CDK = GRP_Quests_Cursed_Dual_Katana:AddToggle("Auto_Yama_CDK", {
+        Text = "Auto Yama CDK",
+        Default = false,
+        Callback = function(cdkYm)
+            _G.CDK_YM = cdkYm
+        end,
+    })
+
+    Q = Auto_Yama_CDK
+
+    local Auto_Tushita_CDK = GRP_Quests_Cursed_Dual_Katana:AddToggle("Auto_Tushita_CDK", {
+        Text = "Auto Tushita CDK",
+        Default = false,
+        Callback = function(cdkTs)
+            _G.CDK_TS = cdkTs
+        end,
+    })
+
+    Q = Auto_Tushita_CDK
+    local v44 = tbl.Quests:AddLeftGroupbox("True Triple Katana")
+    GRP_Quests_True_Triple_Katana_Sword = v44
+
+    GRP_Quests_True_Triple_Katana_Sword:AddButton({
+        Text = "Buy Legendary Sword",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("LegendarySwordDealer", "1")
+            replicated.Remotes.CommF_:InvokeServer("LegendarySwordDealer", "2")
+            replicated.Remotes.CommF_:InvokeServer("LegendarySwordDealer", "3")
+        end,
+    })
+
+    GRP_Quests_True_Triple_Katana_Sword:AddButton({
+        Text = "Buy True Triple Katana Sword",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("MysteriousMan", "2")
+        end,
+    })
+
+    GRP_Quests_True_Triple_Katana_Sword:AddToggle("Tween_to_Legendary_Sword_Dealer", {
+        Text = "Tween to Legendary Sword Dealer",
+        Default = false,
+        Callback = function(tpLgS)
+            _G.Tp_LgS = tpLgS
+        end,
+    })
+
+    local Rengoku = tbl.Quests:AddLeftGroupbox("Rengoku")
+    GRP_Quests_Rengoku_Sword = Rengoku
+
+    local Auto_Rengoku_Sword = GRP_Quests_Rengoku_Sword:AddToggle("Auto_Rengoku_Sword", {
+        Text = "Auto Rengoku Sword",
+        Default = false,
+        Callback = function(iceBossRen)
+            _G.IceBossRen = iceBossRen
+        end,
+    })
+
+    Q = Auto_Rengoku_Sword
+
+    local Auto_Key_Rengoku = GRP_Quests_Rengoku_Sword:AddToggle("Auto_Key_Rengoku", {
+        Text = "Auto Key Rengoku",
+        Default = false,
+        Callback = function(keysRen)
+            _G.KeysRen = keysRen
+        end,
+    })
+
+    Q = Auto_Key_Rengoku
+    local Sword = tbl.Quests:AddLeftGroupbox("Sword")
+    GRP_Quests_Pole_God_Enal_s = Sword
+
+    local Auto_Pole_V1 = GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Pole_V1", {
+        Text = "Auto Pole V1",
+        Default = false,
+        Callback = function(autoPole)
+            _G.AutoPole = autoPole
+        end,
+    })
+
+    Q = Auto_Pole_V1
+
+    local v45 = GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Pole_V2_[Beta]", {
+        Text = "Auto Pole V2",
+        Default = false,
+        Callback = function(autoPoleV2)
+            _G.AutoPoleV2 = autoPoleV2
+        end,
+    })
+
+    Q = v45
+
+    GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Saw_Sword", {
+        Text = "Auto Saw Sword",
+        Default = false,
+        Callback = function(autoSaw)
+            _G.AutoSaw = autoSaw
+        end,
+    })
+
+    local Auto_Saber_Sword = GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Saber_Sword", {
+        Text = "Auto Saber Sword",
+        Default = false,
+        Callback = function(autoSaber)
+            _G.AutoSaber = autoSaber
+        end,
+    })
+
+    Q = Auto_Saber_Sword
+
+    GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Warden_Sword", {
+        Text = "Auto Warden Sword",
+        Default = false,
+        Callback = function(wardenBoss)
+            _G.WardenBoss = wardenBoss
+        end,
+    })
+
+    GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Long_Sword", {
+        Text = "Auto Long Sword",
+        Default = false,
+        Callback = function(longsWord)
+            _G.LongsWord = longsWord
+        end,
+    })
+
+    local Auto_Canvendish_Sword = GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Canvendish_Sword", {
+        Text = "Auto Canvendish Sword",
+        Default = false,
+        Callback = function(autoCavender)
+            _G.Auto_Cavender = autoCavender
+        end,
+    })
+
+    Q = Auto_Canvendish_Sword
+
+    local Auto_Twin_Hooks = GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Twin_Hooks", {
+        Text = "Auto Twin Hooks",
+        Default = false,
+        Callback = function(twinHook)
+            _G.TwinHook = twinHook
+        end,
+    })
+
+    Q = Auto_Twin_Hooks
+
+    local Auto_Bigmom = GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Bigmom", {
+        Text = "Auto Bigmom",
+        Default = false,
+        Callback = function(autoBigmom)
+            _G.AutoBigmom = autoBigmom
+        end,
+    })
+
+    Q = Auto_Bigmom
+
+    GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Midnight_Blade", {
+        Text = "Auto Midnight Blade",
+        Default = false,
+        Callback = function(autoEcBoss)
+            _G.AutoEcBoss = autoEcBoss
+        end,
+    })
+
+    GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Black_Spikey", {
+        Text = "Auto Black Spikey",
+        Default = false,
+        Callback = function(blackSpikey)
+            _G.BlackSpikey = blackSpikey
+        end,
+    })
+
+    GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Dragon_Trident", {
+        Text = "Auto Dragon Trident",
+        Default = false,
+        Callback = function(autoTridentW2)
+            _G.AutoTridentW2 = autoTridentW2
+        end,
+    })
+
+    GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Bisento_V2", {
+        Text = "Auto Bisento V2",
+        Default = false,
+        Callback = function(greybeard)
+            _G.Greybeard = greybeard
+        end,
+    })
+
+    GRP_Quests_Pole_God_Enal_s:AddToggle("Auto_Dark_Blade_V3", {
+        Text = "Auto Dark Blade V3",
+        Default = false,
+        Callback = function(darkBladev3)
+            _G.DarkBladev3 = darkBladev3
+        end,
+    })
+
+    local Accesspories = tbl.Quests:AddLeftGroupbox("Accesspories")
+    GRP_Quests_Accesspories = Accesspories
+
+    GRP_Quests_Accesspories:AddToggle("Auto_Usoap_Hat", {
+        Text = "Auto Usoap's Hat",
+        Default = false,
+        Callback = function(autoGetUsoap)
+            _G.AutoGetUsoap = autoGetUsoap
+        end,
+    })
+
+    GRP_Quests_Accesspories:AddToggle("Auto_Marine_Coat", {
+        Text = "Auto Marine Coat",
+        Default = false,
+        Callback = function(marinesCoat)
+            _G.MarinesCoat = marinesCoat
+        end,
+    })
+
+    GRP_Quests_Accesspories:AddToggle("Auto_Swan_Coat", {
+        Text = "Auto Swan Coat",
+        Default = false,
+        Callback = function(swanCoat)
+            _G.SwanCoat = swanCoat
+        end,
+    })
+
+    GRP_Quests_Accesspories:AddToggle("Auto_Swan_Glasses", {
+        Text = "Auto Swan Glasses",
+        Default = false,
+        Callback = function(autoSwanGG)
+            _G.Auto_SwanGG = autoSwanGG
+        end,
+    })
+
+    local Auto_Lei_Accessory = GRP_Quests_Accesspories:AddToggle("Auto_Lei_Accessory", {
+        Text = "Auto Lei Accessory",
+        Default = false,
+        Callback = function(autoKilo)
+            _G.AutoKilo = autoKilo
+        end,
+    })
+
+    Q = Auto_Lei_Accessory
+    local Gun = tbl.Quests:AddLeftGroupbox("Gun")
+    GRP_Quests_Gun = Gun
+
+    GRP_Quests_Gun:AddToggle("Auto_Serpent_Bow", {
+        Text = "Auto Serpent Bow",
+        Default = false,
+        Callback = function(autoSerpentBow)
+            _G.AutoSerpentBow = autoSerpentBow
+        end,
+    })
+
+    local Other = tbl.Quests:AddLeftGroupbox("Other")
+    GRP_Quests_Other = Other
+
+    GRP_Quests_Other:AddToggle("Auto_Cyborg", {
+        Text = "Auto Cybrog",
+        Default = false,
+        Callback = function(autoColShad)
+            _G.AutoColShad = autoColShad
+        end,
+    })
+
+    GRP_Quests_Other:AddToggle("Auto_Darkbeard", {
+        Text = "Auto Darkbeard",
+        Default = false,
+        Callback = function(autoDefDarkCoat)
+            _G.Auto_Def_DarkCoat = autoDefDarkCoat
+        end,
+    })
+
+    GRP_Quests_Other:AddToggle("Auto_Unlocked_Don_Swan", {
+        Text = "Auto Unlocked DonSwan",
+        Default = false,
+        Callback = function(autoDonAcces)
+            _G.Auto_DonAcces = autoDonAcces
+        end,
+    })
+
+    GRP_Quests_Other:AddToggle("Auto_Done_Bartilo_Quest", {
+        Text = "Auto Done Bartilo Quest",
+        Default = false,
+        Callback = function(bartiloQuest)
+            _G.Bartilo_Quest = bartiloQuest
+        end,
+    })
+
+    GRP_Quests_Other:AddToggle("Auto_Done_Citizen_Quest", {
+        Text = "Auto Done Citizen Quest",
+        Default = false,
+        Callback = function(citizenQuest)
+            _G.CitizenQuest = citizenQuest
+        end,
+    })
+
+    GRP_Quests_Other:AddToggle("Auto_Training_Dummy", {
+        Text = "Auto Training Dummy",
+        Default = false,
+        Callback = function(dummyMan)
+            _G.DummyMan = dummyMan
+        end,
+    })
+
+    local v46 = tbl.Quests:AddLeftGroupbox("Haki Color")
+    GRP_Quests_Buso_Aura_Colours = v46
+
+    GRP_Quests_Buso_Aura_Colours:AddButton({
+        Text = "Buy Buso Colors",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("ColorsDealer", "2")
+        end,
+    })
+
+    local Auto_Rainbow_Colors = GRP_Quests_Buso_Aura_Colours:AddToggle("Auto_Rainbow_Colors", {
+        Text = "Auto Rainbow Haki",
+        Default = false,
+        Callback = function(autoRainbowHaki)
+            _G.Auto_Rainbow_Haki = autoRainbowHaki
+        end,
+    })
+
+    Q = Auto_Rainbow_Colors
+
+    local Accept_Rainbow_Quest_Faster = GRP_Quests_Buso_Aura_Colours:AddToggle("Accept_Rainbow_Quest_Faster", {
+        Text = "Accept Rainbow Haki Quest",
+        Default = false,
+        Callback = function(getQFast)
+            _G.GetQFast = getQFast
+        end,
+    })
+
+    Q = Accept_Rainbow_Quest_Faster
+    local Observation = tbl.Quests:AddLeftGroupbox("Observation")
+    GRP_Quests_Instinct_Observation = Observation
+
+    local Auto_Farm_Observation = GRP_Quests_Instinct_Observation:AddToggle("Auto_Farm_Observation", {
+        Text = "Auto Farm Observation",
+        Default = false,
+        Callback = function(obsFarm)
+            _G.obsFarm = obsFarm
+        end,
+    })
+
+    Q = Auto_Farm_Observation
+
+    GRP_Quests_Instinct_Observation:AddToggle("Auto_Observation_V2", {
+        Text = "Auto Observation V2",
+        Default = false,
+        Callback = function(autoKenVTWO)
+            _G.AutoKenVTWO = autoKenVTWO
+        end,
+    })
+
+    local v47 = tbl.Quests:AddLeftGroupbox("Fighting Style")
+    GRP_Quests_Fighting_Melee_Styles = v47
+
+    local Auto_Superhuman = GRP_Quests_Fighting_Melee_Styles:AddToggle("Auto_Superhuman", {
+        Text = "Auto Superhuman",
+        Default = false,
+        Callback = function(autoSuperHuman)
+            _G.Auto_SuperHuman = autoSuperHuman
+        end,
+    })
+
+    SuperHuman = Auto_Superhuman
+
+    local Auto_DeathStep = GRP_Quests_Fighting_Melee_Styles:AddToggle("Auto_DeathStep", {
+        Text = "Auto DeathStep",
+        Default = false,
+        Callback = function(autoDeathStep)
+            _G.AutoDeathStep = autoDeathStep
+        end,
+    })
+
+    DeathStep = Auto_DeathStep
+
+    local Auto_Sharkman_Karate = GRP_Quests_Fighting_Melee_Styles:AddToggle("Auto_Sharkman_Karate", {
+        Text = "Auto Sharkman Karate",
+        Default = false,
+        Callback = function(sharkmanV2)
+            _G.SharkmanV2 = sharkmanV2
+        end,
+    })
+
+    SharkManV2 = Auto_Sharkman_Karate
+
+    local Auto_ElectricClaw = GRP_Quests_Fighting_Melee_Styles:AddToggle("Auto_ElectricClaw", {
+        Text = "Auto ElectricClaw",
+        Default = false,
+        Callback = function(electricClaw)
+            _G.ElectricClaw = electricClaw
+        end,
+    })
+
+    ElectricClaw = Auto_ElectricClaw
+
+    local Auto_DragonTalon = GRP_Quests_Fighting_Melee_Styles:AddToggle("Auto_DragonTalon", {
+        Text = "Auto DragonTalon",
+        Default = false,
+        Callback = function(dragonTalon)
+            _G.DragonTalon = dragonTalon
+        end,
+    })
+
+    DragonTalon = Auto_DragonTalon
+
+    local Auto_Godhuman = GRP_Quests_Fighting_Melee_Styles:AddToggle("Auto_Godhuman", {
+        Text = "Auto Godhuman",
+        Default = false,
+        Callback = function(godhuman)
+            _G.Godhuman = godhuman
+        end,
+    })
+
+    Godhuman = Auto_Godhuman
+
+    local Auto_SanguineArt = GRP_Quests_Fighting_Melee_Styles:AddToggle("Auto_SanguineArt", {
+        Text = "Auto SanguineArt",
+        Default = false,
+        Callback = function(sanguineArt)
+            _G.SanguineArt = sanguineArt
+        end,
+    })
+
+    SanguineArt = Auto_SanguineArt
+    local v48 = tbl.SeaEvent:AddLeftGroupbox("Sea Event Setting")
+    GRP_SeaEvent_Sea_Event_Setting_Sail = v48
+
+    GRP_SeaEvent_Sea_Event_Setting_Sail:AddButton({
+        Text = "Remove Lighting Effect",
+        Func = function()
+            if game.Lighting:FindFirstChild("SeaTerrorCC") then
+                game.Lighting.SeaTerrorCC:Destroy()
+            end
+        end,
+    })
+
+    GRP_SeaEvent_Sea_Event_Setting_Sail:AddToggle("Ship_Speed_Modifier", {
+        Text = "Ship Speed Modifier",
+        Default = false,
+        Callback = function(boatSpeedMod)
+            _G.BoatSpeedMod = boatSpeedMod
+        end,
+    })
+
+    GRP_SeaEvent_Sea_Event_Setting_Sail:AddSlider({
+        Text = "Ship Speed",
+        Min = 0,
+        Max = 1000,
+        Default = 300,
+        Rounding = 0,
+        Callback = function(boatSpeed)
+            _G.BoatSpeed = boatSpeed
+        end,
+    })
+
+    GRP_SeaEvent_Sea_Event_Setting_Sail:AddToggle("Auto_Press_W", {
+        Text = "Auto Press W",
+        Default = false,
+        Callback = function(autoPressW)
+            _G.AutoPressW = autoPressW
+        end,
+    })
+
+    GRP_SeaEvent_Sea_Event_Setting_Sail:AddToggle("No_Clip_Ship", {
+        Text = "No Clip Ship",
+        Default = false,
+        Callback = function(noClipBoat)
+            _G.NoClipBoat = noClipBoat
+        end,
+    })
+
+    local v49 = tbl.SeaEvent:AddLeftGroupbox("Sea Event")
+    GRP_SeaEvent_Choose_Sea_Event = v49
+    local v50 = _G
+    local selectedBoat = _G.SelectedBoat
+    local selectedBoat2 = selectedBoat
+
+    if not selectedBoat then
+        local v51 = ListSeaBoat
+        selectedBoat2 = v51 and ListSeaBoat[1]
+    end
+
+    if not selectedBoat2 then
+        selectedBoat2 = "Guardian"
+    end
+
+    v50.SelectedBoat = selectedBoat2
+    local v51 = _G
+    local dangerSc = _G.DangerSc
+    local dangerSc2 = dangerSc
+
+    if not dangerSc then
+        local v52 = ListSeaZone
+        dangerSc2 = v52 and ListSeaZone[1]
+    end
+
+    if not dangerSc2 then
+        dangerSc2 = "Lv 1"
+    end
+
+    v51.DangerSc = dangerSc2
+    local v52 = GRP_SeaEvent_Choose_Sea_Event
+    local addDropdown = v52.AddDropdown
+    local tbl4 = {Text = "Select Boats"}
+    local v53 = ListSeaBoat
+    local v54 = v53
+
+    if not v53 then
+        local tbl5 = {}
+        v54 = tbl5
+        tbl5[1] = "Guardian"
+        tbl5[2] = "PirateGrandBrigade"
+        tbl5[3] = "MarineGrandBrigade"
+        tbl5[4] = "PirateBrigade"
+        tbl5[5] = "MarineBrigade"
+        tbl5[6] = "PirateSloop"
+        tbl5[7] = "MarineSloop"
+        tbl5[8] = "Beast Hunter"
+    end
+
+    tbl4.Values = v54
+    tbl4.Default = 1
+
+    tbl4.Callback = function(selectedBoat3)
+        _G.SelectedBoat = selectedBoat3
+    end
+
+    local selectBoats = addDropdown(v52, "Select_Boats", tbl4)
+    Q = selectBoats
+
+    GRP_SeaEvent_Choose_Sea_Event:AddButton({
+        Text = "Buy Boats",
+        Func = function()
+            local selectedBoat3 = _G.SelectedBoat
+            local str8 = selectedBoat3
+
+            if not selectedBoat3 then
+                local v55 = ListSeaBoat
+                str8 = v55 and ListSeaBoat[1]
+            end
+
+            if not str8 then
+                str8 = "Guardian"
+            end
+
+            replicated.Remotes.CommF_:InvokeServer("BuyBoat", str8)
+        end,
+    })
+
+    local v55 = GRP_SeaEvent_Choose_Sea_Event
+    local addDropdown2 = v55.AddDropdown
+    local tbl5 = {Text = "Select Sea Level"}
+    local v56 = ListSeaZone
+    local v57 = v56
+
+    if not v56 then
+        local tbl6 = {}
+        v57 = tbl6
+        tbl6[1] = "Lv 1"
+        tbl6[2] = "Lv 2"
+        tbl6[3] = "Lv 3"
+        tbl6[4] = "Lv 4"
+        tbl6[5] = "Lv 5"
+        tbl6[6] = "Lv 6"
+        tbl6[7] = "Lv Infinite"
+    end
+
+    tbl5.Values = v57
+    tbl5.Default = 1
+
+    tbl5.Callback = function(dangerSc3)
+        _G.DangerSc = dangerSc3
+    end
+
+    local selectSeaLevel = addDropdown2(v55, "Select_Sea_Level", tbl5)
+    Q = selectSeaLevel
+
+    local Auto_Sail_Boat = GRP_SeaEvent_Choose_Sea_Event:AddToggle("Auto_Sail_Boat", {
+        Text = "Auto Sail Boat",
+        Default = false,
+        Callback = function(sailBoats)
+            _G.SailBoats = sailBoats
+            _G.AutoSailBoat = sailBoats
+        end,
+    })
+
+    Q = Auto_Sail_Boat
+    local v58 = tbl.SeaEvent:AddLeftGroupbox("Sea Event Entity")
+    GRP_SeaEvent_Entity_Sea_Event = v58
+
+    GRP_SeaEvent_Entity_Sea_Event:AddToggle("Auto_Shark", {
+        Text = "Auto Shark",
+        Default = false,
+        Callback = function(shark)
+            _G.Shark = shark
+            _G.AutoShark = shark
+        end,
+    })
+
+    GRP_SeaEvent_Entity_Sea_Event:AddToggle("Auto_Piranha", {
+        Text = "Auto Piranha",
+        Default = false,
+        Callback = function(piranha)
+            _G.Piranha = piranha
+            _G.AutoPiranha = piranha
+        end,
+    })
+
+    GRP_SeaEvent_Entity_Sea_Event:AddToggle("Auto_Terror_Shark", {
+        Text = "Auto Terror Shark",
+        Default = false,
+        Callback = function(terrorShark)
+            _G.TerrorShark = terrorShark
+            _G.AutoTerrorShark = terrorShark
+        end,
+    })
+
+    GRP_SeaEvent_Entity_Sea_Event:AddToggle("Auto_Fish_Crew_Member", {
+        Text = "Auto Fish Crew Member",
+        Default = false,
+        Callback = function(mobCrew)
+            _G.MobCrew = mobCrew
+            _G.AutoFishCrew = mobCrew
+        end,
+    })
+
+    GRP_SeaEvent_Entity_Sea_Event:AddToggle("Auto_Haunted_Crew_Member", {
+        Text = "Auto Haunted Crew Member",
+        Default = false,
+        Callback = function(hcm)
+            _G.HCM = hcm
+            _G.AutoHauntedCrew = hcm
+        end,
+    })
+
+    GRP_SeaEvent_Entity_Sea_Event:AddToggle("Auto_Attack_PirateGrandBrigade", {
+        Text = "Auto Attack PirateGrandBrigade",
+        Default = false,
+        Callback = function(pgb)
+            _G.PGB = pgb
+            _G.AutoPirateBrigade = pgb
+        end,
+    })
+
+    GRP_SeaEvent_Entity_Sea_Event:AddToggle("Auto_Attack_Fish_Boat", {
+        Text = "Auto Attack Fish Boat",
+        Default = false,
+        Callback = function(fishBoat)
+            _G.FishBoat = fishBoat
+            _G.AutoFishBoat = fishBoat
+        end,
+    })
+
+    GRP_SeaEvent_Entity_Sea_Event:AddToggle("Auto_Attack_Sea_Beast", {
+        Text = "Auto Attack Sea Beast",
+        Default = false,
+        Callback = function(seaBeast1)
+            _G.SeaBeast1 = seaBeast1
+            _G.AutoSeaBeast = seaBeast1
+        end,
+    })
+
+    local v59 = tbl.SeaEvent:AddLeftGroupbox("Sea Event Crafting")
+    GRP_SeaEvent_Crafting_Items = v59
+
+    GRP_SeaEvent_Crafting_Items:AddButton({
+        Text = "Craft SharkTooth",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "SharkTooth")
+        end,
+    })
+
+    GRP_SeaEvent_Crafting_Items:AddButton({
+        Text = "Craft TerrorJaw",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "TerrorJaw")
+        end,
+    })
+
+    GRP_SeaEvent_Crafting_Items:AddButton({
+        Text = "Craft SharkAnchor",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "SharkAnchor")
+        end,
+    })
+
+    GRP_SeaEvent_Crafting_Items:AddButton({
+        Text = "Craft LeviathanCrown",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "LeviathanCrown")
+        end,
+    })
+
+    GRP_SeaEvent_Crafting_Items:AddButton({
+        Text = "Craft LeviathanShield",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "LeviathanShield")
+        end,
+    })
+
+    GRP_SeaEvent_Crafting_Items:AddButton({
+        Text = "Craft LeviathanBoat",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "LeviathanBoat")
+        end,
+    })
+
+    GRP_SeaEvent_Crafting_Items:AddButton({
+        Text = "Craft LegendaryScroll",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "LegendaryScroll")
+        end,
+    })
+
+    GRP_SeaEvent_Crafting_Items:AddButton({
+        Text = "Craft MythicalScroll",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "MythicalScroll")
+        end,
+    })
+
+    local v60 = tbl.SeaEvent:AddLeftGroupbox("Kitsune Event")
+    GRP_SeaEvent_Kitsune_Island_Event = v60
+    local v61 = GRP_SeaEvent_Kitsune_Island_Event:AddLabel("")
+
+    spawn(function()
+        while task.wait(1) do
+            if game:GetService("Workspace").Map:FindFirstChild("KitsuneIsland") then
+                v61:SetText("Kitsune Island : ✅")
+            else
+                v61:SetText("Kitsune Island : ❌")
+            end
+        end
+    end)
+
+    GRP_SeaEvent_Kitsune_Island_Event:AddToggle("Auto_Find_Kitsune_Island", {
+        Text = "Auto Find Kitsune Island",
+        Default = false,
+        Callback = function(autoFindKitsune)
+            _G.AutoFindKitsune = autoFindKitsune
+        end,
+    })
+
+    GRP_SeaEvent_Kitsune_Island_Event:AddToggle("Auto_Teleport_to_Shrine_Actived", {
+        Text = "Auto Teleport to Shrine Actived",
+        Default = false,
+        Callback = function(teleportShrine)
+            _G.TeleportShrine = teleportShrine
+        end,
+    })
+
+    GRP_SeaEvent_Kitsune_Island_Event:AddToggle("Auto_Collect_Azure_Ember", {
+        Text = "Auto Collect Azure Ember",
+        Default = false,
+        Callback = function(collectAzure)
+            _G.CollectAzure = collectAzure
+        end,
+    })
+
+    GRP_SeaEvent_Kitsune_Island_Event:AddToggle("Auto_Trade_Azure_Ember", {
+        Text = "Auto Trade Azure Ember",
+        Default = false,
+        Callback = function(tradeAzure)
+            _G.TradeAzure = tradeAzure
+        end,
+    })
+
+    GRP_SeaEvent_Kitsune_Island_Event:AddButton({
+        Text = "Trade Azure Ember",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("KitsuneStatue", "Trade")
+        end,
+    })
+
+    GRP_SeaEvent_Kitsune_Island_Event:AddButton({
+        Text = "Talk with kitsune statue",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("KitsuneStatue", "Talk")
+        end,
+    })
+
+    local v62 = tbl.SeaEvent:AddLeftGroupbox("Frozen Dimension")
+    GRP_SeaEvent_Frozen_Dimension_Event = v62
+    local v63 = GRP_SeaEvent_Frozen_Dimension_Event:AddLabel("")
+    local v64 = GRP_SeaEvent_Frozen_Dimension_Event:AddLabel("")
+
+    spawn(function()
+        while task.wait(1) do
+            if game.Workspace._WorldOrigin.Locations:FindFirstChild("Frozen Dimension") then
+                v63:SetText("Frozen Dimension : ✅")
+            else
+                v63:SetText("Frozen Dimension : ❌")
+            end
+        end
+    end)
+
+    spawn(function()
+        while task.wait(1) do
+            pcall(function()
+                local response = replicated.Remotes.CommF_:InvokeServer("LeviathanProgress")
+                local setText = v64.SetText
+                local v65 = tostring
+                local str8 = response or "None"
+                setText(v64, "Spy Progress: " .. v65(str8))
+            end)
+        end
+    end)
+
+    GRP_SeaEvent_Frozen_Dimension_Event:AddButton({
+        Text = "Buy Spy",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("BuySpy")
+        end,
+    })
+
+    GRP_SeaEvent_Frozen_Dimension_Event:AddToggle("Auto_Teleport_Frozen_Dimension", {
+        Text = "Auto Teleport Frozen Dimension",
+        Default = false,
+        Callback = function(frozenTP)
+            _G.FrozenTP = frozenTP
+        end,
+    })
+
+    GRP_SeaEvent_Frozen_Dimension_Event:AddToggle("Auto_Drive_To_Hydra_Island", {
+        Text = "Auto Drive To Hydra Island",
+        Default = false,
+        Callback = function(driveHydra)
+            _G.DriveHydra = driveHydra
+        end,
+    })
+
+    GRP_SeaEvent_Frozen_Dimension_Event:AddToggle("Auto_Attack_Leviathan", {
+        Text = "Auto Attack Leviathan",
+        Default = false,
+        Callback = function(attackLeviathan)
+            _G.AttackLeviathan = attackLeviathan
+        end,
+    })
+
+    local Dojo = tbl.Prehistoric:AddLeftGroupbox("Dojo")
+    GRP_Prehistoric_Dojo_Quest = Dojo
+
+    GRP_Prehistoric_Dojo_Quest:AddButton({
+        Text = "Dojo Quest",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("DojoTrainer", "Talk")
+        end,
+    })
+
+    local Auto_Dojo_Trainer = GRP_Prehistoric_Dojo_Quest:AddToggle("Auto_Dojo_Trainer", {
+        Text = "Auto Dojo Trainer",
+        Default = false,
+        Callback = function(dojoTrainer)
+            _G.DojoTrainer = dojoTrainer
+        end,
+    })
+
+    DojoQ = Auto_Dojo_Trainer
+
+    local Auto_Dragon_Hunter = GRP_Prehistoric_Dojo_Quest:AddToggle("Auto_Dragon_Hunter", {
+        Text = "Auto Dragon Hunter",
+        Default = false,
+        Callback = function(dragonHunter)
+            _G.DragonHunter = dragonHunter
+        end,
+    })
+
+    BlazeEM = Auto_Dragon_Hunter
+    local v65 = tbl.Prehistoric:AddLeftGroupbox("Draco Trial")
+    GRP_Prehistoric_Drago_Trial = v65
+
+    local Tween_To_Upgrade_Droco_Trial = GRP_Prehistoric_Drago_Trial:AddToggle("Tween_To_Upgrade_Droco_Trial", {
+        Text = "Tween To Upgrade Droco Trial",
+        Default = false,
+        Callback = function(tweenDrago)
+            _G.TweenDrago = tweenDrago
+        end,
+    })
+
+    Toggle = Tween_To_Upgrade_Droco_Trial
+
+    local v66 = GRP_Prehistoric_Drago_Trial:AddToggle("Auto_Drago_(V1)", {
+        Text = "Auto Draco V1",
+        Default = false,
+        Callback = function(dragoV1)
+            _G.DragoV1 = dragoV1
+        end,
+    })
+
+    Toggle = v66
+
+    local v67 = GRP_Prehistoric_Drago_Trial:AddToggle("Auto_Drago_(V2)", {
+        Text = "Auto Draco V2",
+        Default = false,
+        Callback = function(dragoV2)
+            _G.DragoV2 = dragoV2
+        end,
+    })
+
+    fireflower = v67
+
+    local v68 = GRP_Prehistoric_Drago_Trial:AddToggle("Auto_Drago_(V3)", {
+        Text = "Auto Draco V3",
+        Default = false,
+        Callback = function(dragoV3)
+            _G.DragoV3 = dragoV3
+        end,
+    })
+
+    Toggle = v68
+
+    local v69 = GRP_Prehistoric_Drago_Trial:AddToggle("Auto_Relic_Drago_Trial_[Beta]", {
+        Text = "Auto Relic Draco Trial",
+        Default = false,
+        Callback = function(relicDrago)
+            _G.RelicDrago = relicDrago
+        end,
+    })
+
+    Toggle = v69
+
+    local Auto_Train_Drago_v4 = GRP_Prehistoric_Drago_Trial:AddToggle("Auto_Train_Drago_v4", {
+        Text = "Auto Train Draco v4",
+        Default = false,
+        Callback = function(trainDrago)
+            _G.TrainDrago = trainDrago
+        end,
+    })
+
+    Toggle = Auto_Train_Drago_v4
+
+    local Tween_to_Drago_Trials = GRP_Prehistoric_Drago_Trial:AddToggle("Tween_to_Drago_Trials", {
+        Text = "Tween to Draco Trials",
+        Default = false,
+        Callback = function(tweenVolcanoDrago)
+            _G.TweenVolcanoDrago = tweenVolcanoDrago
+        end,
+    })
+
+    dragoTpVolcano = Tween_to_Drago_Trials
+
+    local Swap_Drago_Race = GRP_Prehistoric_Drago_Trial:AddToggle("Swap_Drago_Race", {
+        Text = "Swap Draco Race",
+        Default = false,
+        Callback = function(swapDrago)
+            _G.SwapDrago = swapDrago
+        end,
+    })
+
+    bdrago = Swap_Drago_Race
+
+    local Upgrade_Dragon_Talon_With_Uzoth = GRP_Prehistoric_Drago_Trial:AddToggle("Upgrade_Dragon_Talon_With_Uzoth", {
+        Text = "Upgrade Dragon Talon With Uzoth",
+        Default = false,
+        Callback = function(uzothTalon)
+            _G.UzothTalon = uzothTalon
+        end,
+    })
+
+    UpTalon = Upgrade_Dragon_Talon_With_Uzoth
+    local v70 = tbl.Prehistoric:AddLeftGroupbox("Volcanic Crafting")
+    GRP_Prehistoric_Volcanic_Crafting = v70
+
+    GRP_Prehistoric_Volcanic_Crafting:AddButton({
+        Text = "Craft Dragonheart",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "Dragonheart")
+        end,
+    })
+
+    GRP_Prehistoric_Volcanic_Crafting:AddButton({
+        Text = "Craft Dragonstorm",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "Dragonstorm")
+        end,
+    })
+
+    GRP_Prehistoric_Volcanic_Crafting:AddButton({
+        Text = "Craft Dino Hood",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "DinoHood")
+        end,
+    })
+
+    GRP_Prehistoric_Volcanic_Crafting:AddButton({
+        Text = "Craft T-Rex Skull",
+        Func = function()
+            replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "TRexSkull")
+        end,
+    })
+end
+
+local v = tbl.Prehistoric:AddLeftGroupbox("Prehistoric Island")
+GRP_Prehistoric_Prehistoric_Island = v
+local v2 = GRP_Prehistoric_Prehistoric_Island:AddLabel("")
+
+spawn(function()
+    while task.wait(1) do
+        if game.Workspace._WorldOrigin.Locations:FindFirstChild("Prehistoric Island") then
+            v2:SetText("Prehistoric Island : ✅")
+        else
+            v2:SetText("Prehistoric Island : ❌")
+        end
+    end
+end)
+
+GRP_Prehistoric_Prehistoric_Island:AddButton({
+    Text = "Craft Volcanic Magnet",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("CraftItem", "Craft", "VolcanicMagnet")
+    end,
+})
+
+GRP_Prehistoric_Prehistoric_Island:AddToggle("Craft_Volcanic_Magnet", {
+    Text = "Craft Volcanic Magnet",
+    Default = false,
+    Callback = function(prehisFind)
+        _G.Prehis_Find = prehisFind
+    end,
+})
+
+GRP_Prehistoric_Prehistoric_Island:AddToggle("Auto_Find_Prehistoric_Island", {
+    Text = "Auto Find Prehistoric Island",
+    Default = false,
+    Callback = function(autoFindPrehistoric)
+        _G.AutoFindPrehistoric = autoFindPrehistoric
+    end,
+})
+
+GRP_Prehistoric_Prehistoric_Island:AddToggle("Auto_Start_Prehistoric_Event", {
+    Text = "Auto Start Volcano Event",
+    Default = false,
+    Callback = function(autoStartPrehistoric)
+        _G.AutoStartPrehistoric = autoStartPrehistoric
+    end,
+})
+
+GRP_Prehistoric_Prehistoric_Island:AddToggle("Auto_Patch_Prehistoric_Event", {
+    Text = "Auto Patch Volcano Event",
+    Default = false,
+    Callback = function(autoPatchPrehistoric)
+        _G.AutoPatchPrehistoric = autoPatchPrehistoric
+    end,
+})
+
+local Kill_Aura = GRP_Prehistoric_Prehistoric_Island:AddToggle("Kill_Aura", {
+    Text = "Kill Aura",
+    Default = false,
+    Callback = function(killAuraPrehistoric)
+        _G.KillAuraPrehistoric = killAuraPrehistoric
+    end,
+})
+
+Kaura = Kill_Aura
+
+local Auto_Collect_Dino_Bones = GRP_Prehistoric_Prehistoric_Island:AddToggle("Auto_Collect_Dino_Bones", {
+    Text = "Auto Collect Dino Bones",
+    Default = false,
+    Callback = function(autoDinoBones)
+        _G.AutoDinoBones = autoDinoBones
+    end,
+})
+
+Vocan = Auto_Collect_Dino_Bones
+
+local Auto_Collect_Dragon_Eggs = GRP_Prehistoric_Prehistoric_Island:AddToggle("Auto_Collect_Dragon_Eggs", {
+    Text = "Auto Collect Dragon Eggs",
+    Default = false,
+    Callback = function(autoDragonEggs)
+        _G.AutoDragonEggs = autoDragonEggs
+    end,
+})
+
+Vocan = Auto_Collect_Dragon_Eggs
+
+local Auto_Reset_When_Complete_Volcano = GRP_Prehistoric_Prehistoric_Island:AddToggle("Auto_Reset_When_Complete_Volcano", {
+    Text = "Auto Reset When Complete Volcano",
+    Default = false,
+    Callback = function(resetCompleteVolcano)
+        _G.ResetCompleteVolcano = resetCompleteVolcano
+    end,
+})
+
+Toggle = Auto_Reset_When_Complete_Volcano
+local v3 = tbl.Race:AddLeftGroupbox("Mirage Island")
+GRP_Race_Mystic_Island_Full_Moon = v3
+local v4 = GRP_Race_Mystic_Island_Full_Moon:AddLabel("")
+local v5 = GRP_Race_Mystic_Island_Full_Moon:AddLabel("")
+
+task.spawn(function()
+    while task.wait(1) do
+        local sky = game:GetService("Lighting"):FindFirstChildOfClass("Sky")
+        local sky2 = sky or game:GetService("Lighting"):FindFirstChild("Sky")
+        local moonTextureId = sky2 and sky2.MoonTextureId or ""
+        local str = "Moon: 0/5"
+
+        if moonTextureId == "http://www.roblox.com/asset/?id=9709149431" then
+            str = "Moon: 5/5 (Full Moon) ✅"
+        elseif moonTextureId == "http://www.roblox.com/asset/?id=9709149052" then
+            str = "Moon: 4/5"
+        elseif moonTextureId == "http://www.roblox.com/asset/?id=9709143733" then
+            str = "Moon: 3/5"
+        elseif moonTextureId == "http://www.roblox.com/asset/?id=9709150401" then
+            str = "Moon: 2/5"
+        elseif moonTextureId == "http://www.roblox.com/asset/?id=9709149680" then
+            str = "Moon: 1/5"
+        end
+
+        v4:SetText(str)
+    end
+end)
+
+spawn(function()
+    while task.wait(1) do
+        if game.Workspace._WorldOrigin.Locations:FindFirstChild("Mirage Island") then
+            v5:SetText("Mirage Island : ✅")
+        else
+            v5:SetText("Mirage Island : ❌")
+        end
+    end
+end)
+
+GRP_Race_Mystic_Island_Full_Moon:AddToggle("Auto_Find_Mirage_Island", {
+    Text = "Auto Find Mirage Island",
+    Default = false,
+    Callback = function(autoFindMirage)
+        _G.AutoFindMirage = autoFindMirage
+    end,
+})
+
+GRP_Race_Mystic_Island_Full_Moon:AddToggle("Esp_Mirage_Island", {
+    Text = "Esp Mirage Island",
+    Default = false,
+    Callback = function(espMirage)
+        _G.EspMirage = espMirage
+
+        if not espMirage then
+            local partMirage = game.Workspace:FindFirstChild("Part_Mirage")
+
+            if partMirage then
+                partMirage:Destroy()
+            end
+        end
+    end,
+})
+
+GRP_Race_Mystic_Island_Full_Moon:AddToggle("Auto_Tween_To_Mirage_Island", {
+    Text = "Auto Tween To Mirage Island",
+    Default = false,
+    Callback = function(tweenMirage)
+        _G.TweenMirage = tweenMirage
+    end,
+})
+
+GRP_Race_Mystic_Island_Full_Moon:AddToggle("Auto_Tween_To_Highest_Point", {
+    Text = "Auto Tween To Highest Point",
+    Default = false,
+    Callback = function(tweenHighest)
+        _G.TweenHighest = tweenHighest
+    end,
+})
+
+GRP_Race_Mystic_Island_Full_Moon:AddToggle("Auto_Collect_Gear", {
+    Text = "Auto Collect Gear",
+    Default = false,
+    Callback = function(autoGear)
+        _G.AutoGear = autoGear
+    end,
+})
+
+GRP_Race_Mystic_Island_Full_Moon:AddToggle("Change_Transparency_can_see", {
+    Text = "Change Transparency can see",
+    Default = false,
+    Callback = function(canSee)
+        _G.CanSee = canSee
+
+        if not canSee then
+            local Lighting_ = game:GetService("Lighting")
+            Lighting_.FogEnd = 1000
+
+            if Lighting_:FindFirstChild("Sky") then
+                Lighting_.Sky.Parent = nil
+            end
+        end
+    end,
+})
+
+GRP_Race_Mystic_Island_Full_Moon:AddToggle("Auto_Tween_Advanced_Fruit_Dealer", {
+    Text = "Auto Tween Advanced Fruit Dealer",
+    Default = false,
+    Callback = function(tweenAdvDealer)
+        _G.TweenAdvDealer = tweenAdvDealer
+    end,
+})
+
+GRP_Race_Mystic_Island_Full_Moon:AddToggle("Auto_Collect_Mirage_Chest", {
+    Text = "Auto Collect Mirage Chest",
+    Default = false,
+    Callback = function(autoMirageChest)
+        _G.AutoMirageChest = autoMirageChest
+    end,
+})
+
+GRP_Race_Mystic_Island_Full_Moon:AddButton({
+    Text = "Talk With Stone",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("MysticIslandTeleport")
+    end,
+})
+
+GRP_Race_Mystic_Island_Full_Moon:AddToggle("Auto_Look_At_Moon", {
+    Text = "Auto Look At Moon",
+    Default = false,
+    Callback = function(autoMink)
+        _G.Auto_Mink = autoMink
+    end,
+})
+
+GRP_Race_Mystic_Island_Full_Moon:AddToggle("Look_Moon_+_Auto_V3", {
+    Text = "Look Moon + Auto V3",
+    Default = false,
+    Callback = function(lookMoonV3)
+        _G.LookMoonV3 = lookMoonV3
+    end,
+})
+
+local v6 = tbl.Race:AddLeftGroupbox("Races V2 And V3")
+GRP_Race_Upgrade_Races_V2_And_V3 = v6
+
+local Auto_Upgrade_Mink = GRP_Race_Upgrade_Races_V2_And_V3:AddToggle("Auto_Upgrade_Mink", {
+    Text = "Auto Upgrade Mink",
+    Default = false,
+    Callback = function(upMink)
+        _G.UpMink = upMink
+    end,
+})
+
+RaceMink = Auto_Upgrade_Mink
+
+local Auto_Upgrade_Human = GRP_Race_Upgrade_Races_V2_And_V3:AddToggle("Auto_Upgrade_Human", {
+    Text = "Auto Upgrade Human",
+    Default = false,
+    Callback = function(upHuman)
+        _G.UpHuman = upHuman
+    end,
+})
+
+RaceHuman = Auto_Upgrade_Human
+
+local Auto_Upgrade_Angel = GRP_Race_Upgrade_Races_V2_And_V3:AddToggle("Auto_Upgrade_Angel", {
+    Text = "Auto Upgrade Angel",
+    Default = false,
+    Callback = function(upAngel)
+        _G.UpAngel = upAngel
+    end,
+})
+
+RaceSky = Auto_Upgrade_Angel
+
+local Auto_Upgrade_FishMan = GRP_Race_Upgrade_Races_V2_And_V3:AddToggle("Auto_Upgrade_FishMan", {
+    Text = "Auto Upgrade FishMan",
+    Default = false,
+    Callback = function(upFish)
+        _G.UpFish = upFish
+    end,
+})
+
+RaceFish = Auto_Upgrade_FishMan
+local v7 = tbl.Race:AddLeftGroupbox("Trial Race V4")
+GRP_Race_Trials_Quest_V4 = v7
+local v8 = GRP_Race_Trials_Quest_V4:AddLabel("")
+
+spawn(function()
+    while task.wait(1) do
+        local response = replicated.Remotes.CommF_:InvokeServer("UpgradeRace", "Check")
+
+        if response then
+            v8:SetText("Current Tier: " .. tostring(response))
+        else
+            v8:SetText("Current Tier: None")
+        end
+    end
+end)
+
+local Auto_Pull_Lever = GRP_Race_Trials_Quest_V4:AddToggle("Auto_Pull_Lever", {
+    Text = "Auto Pull Lever",
+    Default = false,
+    Callback = function(pullLever)
+        _G.PullLever = pullLever
+    end,
+})
+
+PullLv = Auto_Pull_Lever
+
+local Auto_Train_V4 = GRP_Race_Trials_Quest_V4:AddToggle("Auto_Train_V4", {
+    Text = "Auto Train V4",
+    Default = false,
+    Callback = function(trainV4)
+        _G.TrainV4 = trainV4
+    end,
+})
+
+Train = Auto_Train_V4
+
+GRP_Race_Trials_Quest_V4:AddButton({
+    Text = "Teleport to Temple of Time",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("TempleOfTimeTeleport")
+    end,
+})
+
+GRP_Race_Trials_Quest_V4:AddButton({
+    Text = "Teleport to Ancient One",
+    Func = function()
+        _tp(CFrame.new(28282, 14890, 105))
+    end,
+})
+
+GRP_Race_Trials_Quest_V4:AddButton({
+    Text = "Teleport to Ancient Clock",
+    Func = function()
+        _tp(CFrame.new(28500, 14890, 105))
+    end,
+})
+
+local Auto_Teleport_to_Race_Doors = GRP_Race_Trials_Quest_V4:AddToggle("Auto_Teleport_to_Race_Doors", {
+    Text = "Auto Teleport to Race Doors",
+    Default = false,
+    Callback = function(tpDoor)
+        _G.TPDoor = tpDoor
+    end,
+})
+
+Doors = Auto_Teleport_to_Race_Doors
+
+local Auto_Complete_Trial_Race = GRP_Race_Trials_Quest_V4:AddToggle("Auto_Complete_Trial_Race", {
+    Text = "Auto Complete Trial Race",
+    Default = false,
+    Callback = function(completeTrial)
+        _G.CompleteTrial = completeTrial
+    end,
+})
+
+Trials = Auto_Complete_Trial_Race
+
+local Auto_Kill_Player_After_Trial = GRP_Race_Trials_Quest_V4:AddToggle("Auto_Kill_Player_After_Trial", {
+    Text = "Auto Kill Player After Trial",
+    Default = false,
+    Callback = function(killAfterTrial)
+        _G.KillAfterTrial = killAfterTrial
+    end,
+})
+
+AutoKill = Auto_Kill_Player_After_Trial
+local Stats = tbl.Esp:AddLeftGroupbox("Stats")
+GRP_Esp_Stats_Upgrade = Stats
+
+local v9 = GRP_Esp_Stats_Upgrade:AddSlider({
+    Text = "Stats Value",
+    Min = 0,
+    Max = 1000,
+    Default = 10,
+    Rounding = 0,
+    Callback = function(arg)
+        pSats = arg
+    end,
+})
+
+StatusSelect = v9
+
+local Auto_Melee = GRP_Esp_Stats_Upgrade:AddToggle("Auto_Melee", {
+    Text = "Auto Melee",
+    Default = false,
+    Callback = function(autoMelee)
+        _G.Auto_Melee = autoMelee
+    end,
+})
+
+StatsUpg = Auto_Melee
+
+local Auto_Swords = GRP_Esp_Stats_Upgrade:AddToggle("Auto_Swords", {
+    Text = "Auto Swords",
+    Default = false,
+    Callback = function(autoSword)
+        _G.Auto_Sword = autoSword
+    end,
+})
+
+StatsUpg = Auto_Swords
+
+local Auto_Gun = GRP_Esp_Stats_Upgrade:AddToggle("Auto_Gun", {
+    Text = "Auto Gun",
+    Default = false,
+    Callback = function(autoGun)
+        _G.Auto_Gun = autoGun
+    end,
+})
+
+StatsUpg = Auto_Gun
+
+local Auto_Blox_Fruit = GRP_Esp_Stats_Upgrade:AddToggle("Auto_Blox_Fruit", {
+    Text = "Auto Blox Fruit",
+    Default = false,
+    Callback = function(autoDevilFruit)
+        _G.Auto_DevilFruit = autoDevilFruit
+    end,
+})
+
+StatsUpg = Auto_Blox_Fruit
+
+local Auto_Defense = GRP_Esp_Stats_Upgrade:AddToggle("Auto_Defense", {
+    Text = "Auto Defense",
+    Default = false,
+    Callback = function(autoDefense)
+        _G.Auto_Defense = autoDefense
+    end,
+})
+
+StatsUpg = Auto_Defense
+local Esp = tbl.Esp:AddLeftGroupbox("Esp")
+GRP_Esp_Esp = Esp
+local v10 = Number
+local n = v10 or math.random(1, 1000000)
+Number = n
+
+GRP_Esp_Esp:AddToggle("Esp_Berry", {
+    Text = "Esp Berry",
+    Default = false,
+    Callback = function(arg)
+        BerryEsp = arg
+
+        if arg then
+            task.spawn(function()
+                while BerryEsp do
+                    if berriesEsp then
+                        berriesEsp()
+                    end
+
+                    task.wait()
+                end
+            end)
+        else
+            for i, child in ipairs(workspace:GetChildren()) do
+                if child:IsA("Part") and child.Name:match("BerryEspPart_.*") then
+                    child:Destroy()
+                end
+            end
+        end
+    end,
+})
+
+GRP_Esp_Esp:AddToggle("Esp_Player", {
+    Text = "Esp Player",
+    Default = false,
+    Callback = function(arg)
+        PlayerEsp = arg
+
+        if arg then
+            task.spawn(function()
+                while PlayerEsp do
+                    if EspPly then
+                        EspPly()
+                    end
+
+                    task.wait()
+                end
+            end)
+        else
+            local v11 = next
+            local children, v12 = game.Players:GetChildren()
+
+            for k, v13 in v11, children, v12 do
+                pcall(function()
+                    if v13.Character and v13.Character:FindFirstChild("Head") and v13.Character.Head:FindFirstChild("NameEsp" .. Number) then
+                        v13.Character.Head:FindFirstChild("NameEsp" .. Number):Destroy()
+                    end
+                end)
+            end
+        end
+    end,
+})
+
+GRP_Esp_Esp:AddToggle("Esp_Chest", {
+    Text = "Esp Chest",
+    Default = false,
+    Callback = function(arg)
+        ChestESP = arg
+
+        if arg then
+            task.spawn(function()
+                while ChestESP do
+                    if ChestEsp then
+                        ChestEsp()
+                    end
+
+                    task.wait()
+                end
+            end)
+        else
+            for i, v11 in ipairs(game:GetService("CollectionService"):GetTagged("_ChestTagged")) do
+                local chestEspAttachment = v11:FindFirstChild("ChestEspAttachment")
+
+                if chestEspAttachment then
+                    chestEspAttachment:Destroy()
+                end
+            end
+        end
+    end,
+})
+
+GRP_Esp_Esp:AddToggle("Esp_Fruit", {
+    Text = "Esp Fruit",
+    Default = false,
+    Callback = function(arg)
+        DevilFruitESP = arg
+
+        if arg then
+            task.spawn(function()
+                while DevilFruitESP do
+                    if DevEsp then
+                        DevEsp()
+                    end
+
+                    task.wait()
+                end
+            end)
+        else
+            local v11 = next
+            local children, v12 = workspace:GetChildren()
+
+            for k, v13 in v11, children, v12 do
+                pcall(function()
+                    if v13:FindFirstChild("Handle") and v13.Handle:FindFirstChild("NameEsp" .. Number) then
+                        v13.Handle:FindFirstChild("NameEsp" .. Number):Destroy()
+                    end
+                end)
+            end
+        end
+    end,
+})
+
+GRP_Esp_Esp:AddToggle("Esp_Island", {
+    Text = "Esp Island",
+    Default = false,
+    Callback = function(arg)
+        IslandESP = arg
+
+        if arg then
+            task.spawn(function()
+                while IslandESP do
+                    if LocationEsp then
+                        LocationEsp()
+                    end
+
+                    task.wait()
+                end
+            end)
+        else
+            local v11 = next
+            local children, v12 = workspace._WorldOrigin.Locations:GetChildren()
+
+            for k, v13 in v11, children, v12 do
+                pcall(function()
+                    if v13:FindFirstChild("NameEsp") then
+                        v13:FindFirstChild("NameEsp"):Destroy()
+                    end
+                end)
+            end
+        end
+    end,
+})
+
+GRP_Esp_Esp:AddToggle("Esp_Flower", {
+    Text = "Esp Flower",
+    Default = false,
+    Callback = function(arg)
+        FlowerESP = arg
+
+        if arg then
+            task.spawn(function()
+                while FlowerESP do
+                    if flowerEsp then
+                        flowerEsp()
+                    end
+
+                    task.wait()
+                end
+            end)
+        else
+            for k, child in pairs(workspace:GetChildren()) do
+                pcall(function()
+                    if (child.Name == "Flower2" or child.Name == "Flower1") and child:FindFirstChild("NameEsp" .. Number) then
+                        child:FindFirstChild("NameEsp" .. Number):Destroy()
+                    end
+                end)
+            end
+        end
+    end,
+})
+
+GRP_Esp_Esp:AddToggle("Esp_Legendary_Sword", {
+    Text = "Esp Legendary Sword",
+    Default = false,
+    Callback = function(arg)
+        LegenS = arg
+
+        if arg then
+            task.spawn(function()
+                while LegenS do
+                    if LegenSword then
+                        LegenSword()
+                    end
+
+                    task.wait()
+                end
+            end)
+        elseif workspace:FindFirstChild("Lgd") then
+            workspace:FindFirstChild("Lgd"):Destroy()
+        end
+    end,
+})
+
+GRP_Esp_Esp:AddToggle("Esp_Haki_Color", {
+    Text = "Esp Haki Color",
+    Default = false,
+    Callback = function(arg)
+        ColorEsp = arg
+
+        if arg then
+            task.spawn(function()
+                while ColorEsp do
+                    if HakiClorEsp then
+                        HakiClorEsp()
+                    end
+
+                    task.wait()
+                end
+            end)
+        elseif workspace:FindFirstChild("Gay") then
+            workspace:FindFirstChild("Gay"):Destroy()
+        end
+    end,
+})
+
+GRP_Esp_Esp:AddToggle("Esp_Gear", {
+    Text = "Esp Gear",
+    Default = false,
+    Callback = function(arg)
+        ESPGear = arg
+
+        if arg then
+            task.spawn(function()
+                while ESPGear do
+                    if gearEsp then
+                        gearEsp()
+                    end
+
+                    task.wait()
+                end
+            end)
+        else
+            local mysticIsland = workspace.Map:FindFirstChild("MysticIsland")
+            local v11 = pairs
+            local descendants = mysticIsland and mysticIsland:GetDescendants() or {}
+
+            for k, descendant in v11(descendants) do
+                pcall(function()
+                    if descendant:FindFirstChild("NameEsp") then
+                        descendant:FindFirstChild("NameEsp"):Destroy()
+                    end
+                end)
+            end
+        end
+    end,
+})
+
+GRP_Esp_Esp:AddToggle("Esp_SeaEvent_Island", {
+    Text = "Esp SeaEvent Island",
+    Default = false,
+    Callback = function(arg)
+        EspEventIsland = arg
+
+        if arg then
+            task.spawn(function()
+                while EspEventIsland do
+                    if EventIslandEsp then
+                        EventIslandEsp()
+                    end
+
+                    task.wait()
+                end
+            end)
+        else
+            for k, child in pairs(workspace._WorldOrigin.Locations:GetChildren()) do
+                pcall(function()
+                    if child:FindFirstChild("NameEsp") then
+                        child:FindFirstChild("NameEsp"):Destroy()
+                    end
+                end)
+            end
+        end
+    end,
+})
+
+GRP_Esp_Esp:AddToggle("Esp_Advanced_Dealer", {
+    Text = "Esp Advanced Dealer",
+    Default = false,
+    Callback = function(arg)
+        advanEsp = arg
+
+        if arg then
+            task.spawn(function()
+                while advanEsp do
+                    if AdvanFruitEsp then
+                        AdvanFruitEsp()
+                    end
+
+                    task.wait()
+                end
+            end)
+        elseif workspace:FindFirstChild("Adv") then
+            workspace:FindFirstChild("Adv"):Destroy()
+        end
+    end,
+})
+
+local Fruit = tbl.Raids:AddLeftGroupbox("Fruit")
+GRP_Raids_Fruits_Options = Fruit
+
+local function fn(arg)
+    local str = tostring(arg)
+    local str2, v11
+
+    repeat
+        str2, v11 = str:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+        str = str2
+    until v11 == 0
+
+    return str2
+end
+
+local function fn2()
+    local str = "Advance Fruit Stock\n"
+
+    local ok, result = pcall(function()
+        return game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("GetFruits", true)
+    end)
+
+    if ok and result then
+        local flag = false
+
+        for k, v11 in pairs(result) do
+            if v11.OnSale then
+                flag = true
+                str = str .. v11.Name .. " - $" .. fn(v11.Price) .. "\n"
+            end
+        end
+
+        if not flag then
+            str = str .. "- No fruit.\n"
+        end
+    else
+        str = "Advance Fruit Stock\n- Error while retrieving data.\n"
+    end
+
+    local str2 = str .. "\nNormal Fruit Stock\n"
+    local str3 = str2
+
+    local ok2, result2 = pcall(function()
+        return game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("GetFruits")
+    end)
+
+    if ok2 and result2 then
+        local flag = false
+
+        for k, v11 in pairs(result2) do
+            if v11.OnSale then
+                flag = true
+                str3 = str3 .. v11.Name .. " - $" .. fn(v11.Price) .. "\n"
+            end
+        end
+
+        if not flag then
+            str3 = str3 .. "- No fruit.\n"
+        end
+    else
+        str3 = str2 .. "- Error while retrieving data.\n"
+    end
+
+    return str3
+end
+
+local v11 = GRP_Raids_Fruits_Options:AddLabel("Loading...")
+
+task.spawn(function()
+    while task.wait(60) do
+        pcall(function()
+            v11:SetText(fn2())
+        end)
+    end
+end)
+
+pcall(function()
+    v11:SetText(fn2())
+end)
+
+local Auto_Random_Fruit = GRP_Raids_Fruits_Options:AddToggle("Auto_Random_Fruit", {
+    Text = "Auto Random Fruit",
+    Default = false,
+    Callback = function(randomAuto)
+        _G.Random_Auto = randomAuto
+    end,
+})
+
+RandomFF = Auto_Random_Fruit
+
+local Auto_Drop_Fruit = GRP_Raids_Fruits_Options:AddToggle("Auto_Drop_Fruit", {
+    Text = "Auto Drop Fruit",
+    Default = false,
+    Callback = function(dropFruit)
+        _G.DropFruit = dropFruit
+    end,
+})
+
+DropF = Auto_Drop_Fruit
+
+local Auto_Store_Fruit = GRP_Raids_Fruits_Options:AddToggle("Auto_Store_Fruit", {
+    Text = "Auto Store Fruit",
+    Default = false,
+    Callback = function(storeF)
+        _G.StoreF = storeF
+    end,
+})
+
+StoredF = Auto_Store_Fruit
+
+local Auto_Tween_to_Fruit = GRP_Raids_Fruits_Options:AddToggle("Auto_Tween_to_Fruit", {
+    Text = "Auto Tween to Fruit",
+    Default = false,
+    Callback = function(twFruits)
+        _G.TwFruits = twFruits
+    end,
+})
+
+TwF = Auto_Tween_to_Fruit
+
+local Auto_Collect_Fruit = GRP_Raids_Fruits_Options:AddToggle("Auto_Collect_Fruit", {
+    Text = "Auto Collect Fruit",
+    Default = false,
+    Callback = function(instanceF)
+        _G.InstanceF = instanceF
+    end,
+})
+
+BringF = Auto_Collect_Fruit
+
+GRP_Raids_Fruits_Options:AddDropdown("Select_Fruit_Shop", {
+    Text = "Select Fruit Shop",
+    Values = {
+        "Rocket-Rocket",
+        "Spin-Spin",
+        "Blade-Blade",
+        "Spring-Spring",
+        "Bomb-Bomb",
+        "Smoke-Smoke",
+        "Spike-Spike",
+        "Flame-Flame",
+        "Ice-Ice",
+        "Sand-Sand",
+        "Dark-Dark",
+        "Eagle-Eagle",
+        "Diamond-Diamond",
+        "Light-Light",
+        "Rubber-Rubber",
+        "Ghost-Ghost",
+        "Magma-Magma",
+        "Quake-Quake",
+        "Buddha-Buddha",
+        "Love-Love",
+        "Creation-Creation",
+        "Spider-Spider",
+        "Sound-Sound",
+        "Phoenix-Phoenix",
+        "Portal-Portal",
+        "Lightning-Lightning",
+        "Pain-Pain",
+        "Blizzard-Blizzard",
+        "Gravity-Gravity",
+        "T-Rex-T-Rex",
+        "Mammoth-Mammoth",
+        "Dough-Dough",
+        "Shadow-Shadow",
+        "Venom-Venom",
+        "Gas-Gas",
+        "Control-Control",
+        "Spirit-Spirit",
+        "Leopard-Leopard",
+        "Yeti-Yeti",
+        "Kitsune-Kitsune",
+        "Dragon-Dragon",
+    },
+    Default = 1,
+    Callback = function(selectFruit)
+        getgenv().SelectFruit = selectFruit
+    end,
+})
+
+GRP_Raids_Fruits_Options:AddToggle("Auto_Buy_Fruit_Shop", {
+    Text = "Auto Buy Fruit Shop",
+    Default = false,
+    Callback = function(autoBuyFruitSniper)
+        getgenv().AutoBuyFruitSniper = autoBuyFruitSniper
+    end,
+})
+
+local Raid = tbl.Raids:AddLeftGroupbox("Raid")
+GRP_Raids_Dungeon_Event_Raiding = Raid
+
+DungeonTables = {
+    "Flame",
+    "Ice",
+    "Quake",
+    "Light",
+    "Dark",
+    "String",
+    "Rumble",
+    "Magma",
+    "Human: Buddha",
+    "Sand",
+    "Bird: Phoenix",
+    "Dough",
+}
+
+local Select_Chip = GRP_Raids_Dungeon_Event_Raiding:AddDropdown("Select_Chip", {
+    Text = "Select Chip",
+    Values = DungeonTables,
+    Default = 1,
+    Callback = function(selectChip)
+        _G.SelectChip = selectChip
+    end,
+})
+
+Q = Select_Chip
+
+local Auto_Select_Dungeon_Chip = GRP_Raids_Dungeon_Event_Raiding:AddToggle("Auto_Select_Dungeon_Chip", {
+    Text = "Auto Select Raid Chip",
+    Default = false,
+    Callback = function(autoSelectDungeon)
+        _G.AutoSelectDungeon = autoSelectDungeon
+    end,
+})
+
+Q = Auto_Select_Dungeon_Chip
+
+GRP_Raids_Dungeon_Event_Raiding:AddToggle("Get_Fruit_In_Inventory_Below_1M", {
+    Text = "Get Fruit In Inventory Below 1M",
+    Default = false,
+    Callback = function(autoGetFruit)
+        getgenv().AutoGetFruit = autoGetFruit
+    end,
+})
+
+GRP_Raids_Dungeon_Event_Raiding:AddButton({
+    Text = "Buy Dungeon Chips Beli",
+    Func = function()
+        if not GetBP("Special Microchip") then
+            replicated.Remotes.CommF_:InvokeServer("RaidsNpc", "Select", _G.SelectChip)
+        end
+    end,
+})
+
+GRP_Raids_Dungeon_Event_Raiding:AddButton({
+    Text = "Buy Dungeon Chips Fruit",
+    Func = function()
+        if GetBP("Special Microchip") then
+            return
+        end
+        local tbl2 = {}
+        local v12 = next
+        local response, v13 = replicated:WaitForChild("Remotes").CommF_:InvokeServer("GetFruits")
+
+        for k, v14 in v12, response, v13 do
+            if v14.Price <= 490000 then
+                table.insert(tbl2, v14.Name)
+            end
+        end
+
+        local v14, v15, v16 = pairs(tbl2)
+        local v17 = v16
+        local v18 = v14
+        local v19 = v15
+
+        while true do
+            local v20, v21 = v18(v19, v17)
+            if v20 == nil then
+                break
+            end
+
+            for k in pairs(DungeonTables) do
+                if not GetBP("Special Microchip") then
+                    replicated.Remotes.CommF_:InvokeServer("LoadFruit", tostring(v21))
+                    replicated.Remotes.CommF_:InvokeServer("RaidsNpc", "Select", _G.SelectChip)
+                end
+            end
+
+            v17 = v20
+        end
+    end,
+})
+
+local v12 = GRP_Raids_Dungeon_Event_Raiding:AddToggle("Auto_Buy_Chip_[Beli]", {
+    Text = "Auto Buy Chip Beli",
+    Default = false,
+    Callback = function(autoChipBeli)
+        _G.AutoChipBeli = autoChipBeli
+    end,
+})
+
+AutoChipBeli = v12
+
+local v13 = GRP_Raids_Dungeon_Event_Raiding:AddToggle("Auto_Buy_Chip_[Devil_Fruit]", {
+    Text = "Auto Buy Chip Fruit",
+    Default = false,
+    Callback = function(autoChipFruit)
+        _G.AutoChipFruit = autoChipFruit
+    end,
+})
+
+AutoChipFruit = v13
+
+local Auto_Start_Raid = GRP_Raids_Dungeon_Event_Raiding:AddToggle("Auto_Start_Raid", {
+    Text = "Auto Start Raid",
+    Default = false,
+    Callback = function(autoStartRaid)
+        _G.Auto_StartRaid = autoStartRaid
+    end,
+})
+
+StartR = Auto_Start_Raid
+
+local v14 = GRP_Raids_Dungeon_Event_Raiding:AddToggle("Auto_Raid_+_Next_Island", {
+    Text = "Auto Raid + Next Island",
+    Default = false,
+    Callback = function(raiding)
+        _G.Raiding = raiding
+    end,
+})
+
+Raiding = v14
+
+local v15 = GRP_Raids_Dungeon_Event_Raiding:AddToggle("Kill_Aura_(Island_4_&_5)", {
+    Text = "Kill Aura (Island 4 & 5)",
+    Default = false,
+    Callback = function(killAuraRaid)
+        _G.KillAuraRaid = killAuraRaid
+    end,
+})
+
+KillAuraRaid = v15
+
+GRP_Raids_Dungeon_Event_Raiding:AddToggle("Auto_Awakening", {
+    Text = "Auto Awakening",
+    Default = false,
+    Callback = function(autoAwakener)
+        _G.Auto_Awakener = autoAwakener
+    end,
+})
+
+GRP_Raids_Dungeon_Event_Raiding:AddToggle("Auto_Teleport_To_Lab", {
+    Text = "Auto Teleport To Lab",
+    Default = false,
+    Callback = function(tpLab)
+        _G.TpLab = tpLab
+
+        while _G.TpLab do
+            task.wait()
+
+            if _G.TpLab then
+                if World2 and _G.TpLab then
+                    _tp(CFrame.new(-6438.73535, 250.645355, -4501.50684))
+                elseif World3 and _G.TpLab then
+                    _tp(CFrame.lookAt(Vector3.new(-5046, 314, -2960), Vector3.new(-5055, 314, -2957)))
+                end
+            end
+        end
+    end,
+})
+
+local Law = tbl.Raids:AddLeftGroupbox("Law")
+GRP_Raids_Items_Law_Order_Sword = Law
+
+GRP_Raids_Items_Law_Order_Sword:AddButton({
+    Text = "Buy Microchip Law",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BlackbeardReward", "Microchip", "2")
+    end,
+})
+
+GRP_Raids_Items_Law_Order_Sword:AddButton({
+    Text = "Start Law",
+    Func = function()
+        fireclickdetector(workspace.Map.CircleIsland.RaidSummon.Button.Main.ClickDetector)
+    end,
+})
+
+GRP_Raids_Items_Law_Order_Sword:AddToggle("Auto_Buy_Microchip_Law", {
+    Text = "Auto Buy Microchip Law",
+    Default = false,
+    Callback = function(autoBuyMicrochipLaw)
+        getgenv().AutoBuyMicrochipLaw = autoBuyMicrochipLaw
+    end,
+})
+
+GRP_Raids_Items_Law_Order_Sword:AddToggle("Auto_Start_Law_Raids", {
+    Text = "Auto Start Law",
+    Default = false,
+    Callback = function(autoStartLawRaids)
+        getgenv().AutoStartLawRaids = autoStartLawRaids
+    end,
+})
+
+GRP_Raids_Items_Law_Order_Sword:AddToggle("Auto_Kill_Law", {
+    Text = "Auto Kill Law",
+    Default = false,
+    Callback = function(autoLawKak)
+        _G.AutoLawKak = autoLawKak
+    end,
+})
+
+local Dungeon = tbl.Raids:AddLeftGroupbox("Dungeon")
+GRP_Raids_Raids_Dungeons = Dungeon
+
+GRP_Raids_Raids_Dungeons:AddToggle("Auto_Farm_Dungeon", {
+    Text = "Auto Dungeon",
+    Default = false,
+    Callback = function(autoFarmDungeon)
+        _G.AutoFarmDungeon = autoFarmDungeon
+    end,
+})
+
+GRP_Raids_Raids_Dungeons:AddToggle("TP_Exit_(1)", {
+    Text = "TP Exit (1)",
+    Default = false,
+    Callback = function(tpFloor1)
+        _G.TPFloor1 = tpFloor1
+    end,
+})
+
+GRP_Raids_Raids_Dungeons:AddToggle("TP_Exit_(2)", {
+    Text = "TP Exit (2)",
+    Default = false,
+    Callback = function(tpFloor2)
+        _G.TPFloor2 = tpFloor2
+    end,
+})
+
+GRP_Raids_Raids_Dungeons:AddToggle("TP_Exit_(3)", {
+    Text = "TP Exit (3)",
+    Default = false,
+    Callback = function(tpFloor3)
+        _G.TPFloor3 = tpFloor3
+    end,
+})
+
+GRP_Raids_Raids_Dungeons:AddToggle("TP_Exit_(4)", {
+    Text = "TP Exit (4)",
+    Default = false,
+    Callback = function(tpFloor4)
+        _G.TPFloor4 = tpFloor4
+    end,
+})
+
+local Combat = tbl.Combat:AddLeftGroupbox("Combat")
+GRP_Combat_Combat_AimBot = Combat
+local v16 = GRP_Combat_Combat_AimBot:AddLabel("")
+
+spawn(function()
+    while true do
+        local v17 = wait
+        local v18 = Sec
+        local n2 = v18 or 0.1
+        if not v17(n2) then
+            break
+        end
+
+        pcall(function()
+            local n3 = #game:GetService("Players"):GetPlayers()
+
+            if n3 == 12 then
+                v16:SetText("All Players : " .. n3 .. " / 12 [Max]")
+            else
+                v16:SetText("All Players : " .. n3 .. " / 12")
+            end
+        end)
+    end
+end)
+
+local v17 = GRP_Combat_Combat_AimBot:AddLabel("")
+
+Checking_AimStatus = function()
+    if _G.AimCam then
+        return "Aimbot Camera"
+    end
+
+    if not _G.AimbotGun then
+        return ""
+    end
+    return "Aimbot Guns"
+end
+
+spawn(function()
+    while wait(0.2) do
+        pcall(function()
+            if _G.AimMethod then
+                if not _G.AimCam and not _G.AimbotGun then
+                    v17:SetText("Aimbot - Skills : True")
+                else
+                    v17:SetText("Aimbot - " .. Checking_AimStatus() .. " : True")
+                end
+            else
+                v17:SetText("Aimbot - Skills : False")
+            end
+        end)
+    end
+end)
+
+local tbl2 = {}
+
+for k, child in pairs(game:GetService("Players"):GetChildren()) do
+    table.insert(tbl2, child.Name)
+end
+
+GRP_Combat_Combat_AimBot:AddDropdown("Select_Players", {
+    Text = "Select Players",
+    Values = tbl2,
+    Default = 1,
+    Callback = function(playersList)
+        _G.PlayersList = playersList
+    end,
+})
+
+GRP_Combat_Combat_AimBot:AddToggle("Teleport_To_Select_Players", {
+    Text = "Teleport To Select Players",
+    Default = false,
+    Callback = function(tpPly)
+        _G.TpPly = tpPly
+
+        spawn(function()
+            pcall(function()
+                while _G.TpPly do
+                    task.wait()
+                    local v18 = game:GetService("Players"):FindFirstChild(_G.PlayersList)
+
+                    if v18 and v18.Character and v18.Character:FindFirstChild("HumanoidRootPart") then
+                        _tp(v18.Character.HumanoidRootPart.CFrame)
+                    end
+                end
+            end)
+        end)
+    end,
+})
+
+GRP_Combat_Combat_AimBot:AddToggle("Spectate_Select_Players", {
+    Text = "Spectate Select Players",
+    Default = false,
+    Callback = function(arg)
+        SpectatePlys = arg
+
+        spawn(function()
+            repeat
+                task.wait(0.1)
+
+                if _G.PlayersList and game:GetService("Players"):FindFirstChild(_G.PlayersList) then
+                    workspace.Camera.CameraSubject = game:GetService("Players"):FindFirstChild(_G.PlayersList).Character:FindFirstChild("Humanoid")
+                end
+            until not SpectatePlys
+
+            if plr and plr.Character and plr.Character:FindFirstChild("Humanoid") then
+                workspace.Camera.CameraSubject = plr.Character.Humanoid
+            end
+        end)
+    end,
+})
+
+GRP_Combat_Combat_AimBot:AddDropdown("Select_Aim_Method", {
+    Text = "Select Aim Method",
+    Values = {"Aim Player", "Nearest Aim"},
+    Default = 1,
+    Callback = function(arg)
+        ABmethod = arg
+    end,
+})
+
+GRP_Combat_Combat_AimBot:AddToggle("Aimbot_Method_Skills", {
+    Text = "Aimbot Method Skills",
+    Default = false,
+    Callback = function(aimMethod)
+        _G.AimMethod = aimMethod
+    end,
+})
+
+GRP_Combat_Combat_AimBot:AddToggle("Aimbot_Camera_Closet_Players", {
+    Text = "Aimbot Camera Closet Players",
+    Default = false,
+    Callback = function(aimCam)
+        _G.AimCam = aimCam
+    end,
+})
+
+local v18 = tbl.Combat:AddLeftGroupbox("Quests Players")
+GRP_Combat_Quests_Players = v18
+
+GRP_Combat_Quests_Players:AddButton({
+    Text = "Get player quests",
+    Func = function()
+        pcall(function()
+            replicated.Remotes.CommF_:InvokeServer("PlayerHunter")
+        end)
+    end,
+})
+
+GRP_Combat_Quests_Players:AddToggle("Auto_Get_PlayerQuest", {
+    Text = "Auto Get PlayerQuest",
+    Default = false,
+    Callback = function(autoReceivePlayerQuest)
+        _G.AutoReceivePlayerQuest = autoReceivePlayerQuest
+    end,
+})
+
+GRP_Combat_Quests_Players:AddToggle("Auto_Kill_Player_Quest", {
+    Text = "Auto Kill Player Quest",
+    Default = false,
+    Callback = function(autoPlayerHunter)
+        _G.AutoPlayerHunter = autoPlayerHunter
+
+        if not autoPlayerHunter then
+            Useskill = false
+        end
+    end,
+})
+
+GRP_Combat_Quests_Players:AddToggle("Auto_Enable_PvP", {
+    Text = "Auto Enable PvP",
+    Default = false,
+    Callback = function(autoPvP)
+        _G.AutoPvP = autoPvP
+    end,
+})
+
+GRP_Combat_Quests_Players:AddToggle("Auto_Safe_Mode", {
+    Text = "Auto Safe Mode",
+    Default = false,
+    Callback = function(safeMode)
+        _G.SafeMode = safeMode
+    end,
+})
+
+local v19 = tbl.Combat:AddLeftGroupbox("Local Player Settings")
+GRP_Combat_LocalPlayer_Settings = v19
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local localPlayer = Players.LocalPlayer
+local flag = false
+local n2 = 50
+local connection = nil
+local tbl3 = {}
+tbl3.f = 0
+tbl3.b = 0
+tbl3.l = 0
+tbl3.r = 0
+local bodyGyro = nil
+local bodyVelocity = nil
+
+local function fn3()
+    local function fn4()
+        local character = localPlayer.Character
+        if not character then
+            return
+        end
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if not humanoid then
+            return
+        end
+        local moveDirection = humanoid.MoveDirection
+        tbl3.f = 0
+        tbl3.b = 0
+        tbl3.l = 0
+        tbl3.r = 0
+
+        if moveDirection.Z < -0.1 then
+            tbl3.f = 1
+        elseif moveDirection.Z > 0.1 then
+            tbl3.b = 1
+        end
+
+        if moveDirection.X < -0.1 then
+            tbl3.l = 1
+        elseif moveDirection.X > 0.1 then
+            tbl3.r = 1
+        end
+    end
+
+    local connection2 = nil
+
+    connection2 = RunService.Heartbeat:Connect(function()
+        if flag then
+            fn4()
+        elseif connection2 then
+            connection2:Disconnect()
+        end
+    end)
+end
+
+local function fn4(arg)
+    flag = arg
+
+    if flag then
+        if not localPlayer.Character then
+            return
+        end
+        local humanoid = localPlayer.Character:FindFirstChildOfClass("Humanoid")
+        local torso
+
+        if localPlayer.Character:FindFirstChild("Torso") then
+            torso = localPlayer.Character.Torso
+        else
+            torso = localPlayer.Character.UpperTorso
+        end
+
+        if not humanoid or not torso then
+            return
+        end
+
+        for i, descendant in ipairs(localPlayer.Character:GetDescendants()) do
+            if descendant:IsA("BasePart") then
+                descendant.CanCollide = false
+                descendant.Massless = true
+            end
+        end
+
+        bodyGyro = Instance.new("BodyGyro", torso)
+        bodyGyro.P = 90000
+        local vector = Vector3.new(9000000000, 9000000000, 9000000000)
+        bodyGyro.maxTorque = vector
+        bodyGyro.cframe = torso.CFrame
+        bodyVelocity = Instance.new("BodyVelocity", torso)
+        local vector2 = Vector3.new(0, 0, 0)
+        bodyVelocity.velocity = vector2
+        local vector3 = Vector3.new(9000000000, 9000000000, 9000000000)
+        bodyVelocity.maxForce = vector3
+        humanoid.PlatformStand = true
+        fn3()
+
+        connection = RunService.Heartbeat:Connect(function()
+            if not flag or not localPlayer.Character then
+                return
+            end
+
+            for i, descendant in ipairs(localPlayer.Character:GetDescendants()) do
+                if descendant:IsA("BasePart") and descendant.CanCollide then
+                    descendant.CanCollide = false
+                end
+            end
+
+            if tbl3.l + tbl3.r == 0 and tbl3.f + tbl3.b == 0 then
+                local vector4 = Vector3.new(0, 0, 0)
+                bodyVelocity.velocity = vector4
+            else
+                local velocity = (workspace.CurrentCamera.CoordinateFrame.lookVector * (tbl3.f + tbl3.b) + (workspace.CurrentCamera.CoordinateFrame * CFrame.new(tbl3.l + tbl3.r, (tbl3.f + tbl3.b) * 0.2, 0).p - workspace.CurrentCamera.CoordinateFrame.p)) * n2
+                bodyVelocity.velocity = velocity
+            end
+
+            bodyGyro.cframe = workspace.CurrentCamera.CoordinateFrame
         end)
     else
-        return game.Players.LocalPlayer:Kick("Buy Premium or wait until free again")
+        if connection then
+            connection:Disconnect()
+            connection = nil
+        end
+
+        if localPlayer.Character then
+            local humanoid = localPlayer.Character:FindFirstChildOfClass("Humanoid")
+
+            if humanoid then
+                humanoid.PlatformStand = false
+            end
+
+            for i, descendant in ipairs(localPlayer.Character:GetDescendants()) do
+                if descendant:IsA("BasePart") then
+                    descendant.CanCollide = true
+                    descendant.Massless = false
+                end
+            end
+
+            if bodyGyro then
+                bodyGyro:Destroy()
+            end
+
+            if bodyVelocity then
+                bodyVelocity:Destroy()
+            end
+        end
+
+        tbl3 = {f = 0, b = 0, l = 0, r = 0}
     end
-else
-    return print("Double UI")
 end
+
+local function fn5(arg)
+    n2 = arg
+end
+
+GRP_Combat_LocalPlayer_Settings:AddToggle("Enable_Fly", {
+    Text = "Enable Fly",
+    Default = false,
+    Callback = function(arg)
+        fn4(arg)
+    end,
+})
+
+GRP_Combat_LocalPlayer_Settings:AddSlider({
+    Text = "Speed Fly Mode",
+    Min = 10,
+    Max = 200,
+    Default = 50,
+    Rounding = 0,
+    Callback = function(arg)
+        fn5(arg)
+    end,
+})
+
+GRP_Combat_LocalPlayer_Settings:AddToggle("Dash_No_Cooldown", {
+    Text = "Dash No Cooldown",
+    Default = false,
+    Callback = function(dodgeNoCD)
+        getgenv().DodgeNoCD = dodgeNoCD
+    end,
+})
+
+GRP_Combat_LocalPlayer_Settings:AddToggle("Instance_Mink_V3_[_INF_]", {
+    Text = "Instance Mink V3 [ INF ]",
+    Default = false,
+    Callback = function(arg)
+        InfAblities = arg
+    end,
+})
+
+GRP_Combat_LocalPlayer_Settings:AddToggle("Instance_Energy_[_INF_]", {
+    Text = "Instance Energy [ INF ]",
+    Default = false,
+    Callback = function(arg)
+        infEnergy = arg
+
+        if arg and getInfinity_Ability then
+            getInfinity_Ability("Energy", infEnergy)
+        end
+    end,
+})
+
+GRP_Combat_LocalPlayer_Settings:AddToggle("Instance_Soru_[_INF_]", {
+    Text = "Instance Soru [ INF ]",
+    Default = false,
+    Callback = function(infSoru)
+        _G.InfSoru = infSoru
+
+        if infSoru and getInfinity_Ability then
+            getInfinity_Ability("Soru", _G.InfSoru)
+        end
+    end,
+})
+
+GRP_Combat_LocalPlayer_Settings:AddToggle("Instance_Observation_Range_[_INF_]", {
+    Text = "Instance Observation Range [ INF ]",
+    Default = false,
+    Callback = function(infiniteObRange)
+        _G.InfiniteObRange = infiniteObRange
+
+        if infiniteObRange and getInfinity_Ability then
+            getInfinity_Ability("Observation", _G.InfiniteObRange)
+        end
+    end,
+})
+
+GRP_Combat_LocalPlayer_Settings:AddToggle("Ignore_Same_Teams", {
+    Text = "Ignore Same Teams",
+    Default = false,
+    Callback = function(noAimTeam)
+        _G.NoAimTeam = noAimTeam
+    end,
+})
+
+GRP_Combat_LocalPlayer_Settings:AddToggle("Accept_Allies", {
+    Text = "Accept Allies",
+    Default = false,
+    Callback = function(acceptAlly)
+        _G.AcceptAlly = acceptAlly
+    end,
+})
+
+local Sea = tbl.Travel:AddLeftGroupbox("Sea")
+GRP_Travel_Travel_Worlds = Sea
+
+GRP_Travel_Travel_Worlds:AddButton({
+    Text = "Travel Sea 1",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("TravelMain")
+    end,
+})
+
+GRP_Travel_Travel_Worlds:AddButton({
+    Text = "Travel Sea 2",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("TravelDressrosa")
+    end,
+})
+
+GRP_Travel_Travel_Worlds:AddButton({
+    Text = "Travel Sea 3",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("TravelZou")
+    end,
+})
+
+local Island = tbl.Travel:AddLeftGroupbox("Island")
+GRP_Travel_Travel_Island = Island
+Location = {}
+
+for k, child in pairs(workspace._WorldOrigin.Locations:GetChildren()) do
+    table.insert(Location, child.Name)
+end
+
+GRP_Travel_Travel_Island:AddDropdown("Select_Travelling", {
+    Text = "Select Island",
+    Values = Location,
+    Default = 1,
+    Callback = function(island)
+        _G.Island = island
+    end,
+})
+
+GRP_Travel_Travel_Island:AddToggle("Auto_Travel", {
+    Text = "Auto Teleport",
+    Default = false,
+    Callback = function(teleport)
+        local v20, v21, v22, v23, v24, v25, n3
+        n3 = 1
+
+        while true do
+            if n3 == 1 then
+                _G.Teleport = teleport
+
+                if teleport then
+                    n3 = 2
+                else
+                    n3 = 6
+                end
+            elseif n3 == 2 then
+                v20, v21, v22 = pairs(workspace._WorldOrigin.Locations:GetChildren())
+                v23 = v22
+                n3 = 3
+            elseif n3 == 3 then
+                v24, v25 = v20(v21, v23)
+
+                if v24 == nil then
+                    n3 = 6
+                else
+                    n3 = 4
+                end
+            elseif n3 == 4 then
+                v23 = v24
+
+                if v25.Name == _G.Island then
+                    n3 = 5
+                else
+                    n3 = 3
+                end
+            elseif n3 == 5 then
+                wait()
+                _tp(v25.CFrame * CFrame.new(0, 30, 0))
+
+                if _G.Teleport and (not Root or Root.CFrame ~= v25.CFrame) then
+                    n3 = 5
+                else
+                    n3 = 3
+                end
+            elseif n3 == 6 then
+                return
+            end
+        end
+    end,
+})
+
+local Portal = tbl.Travel:AddLeftGroupbox("Portal")
+GRP_Travel_Travel_Portal = Portal
+
+if World1 then
+    Location_Portal = {"Sky", "UnderWater"}
+elseif World2 then
+    Location_Portal = {"SwanRoom", "Cursed Ship"}
+elseif World3 then
+    Location_Portal = {
+        "Castle On The Sea",
+        "Mansion Cafe",
+        "Hydra Teleport",
+        "Canvendish Room",
+        "Temple of Time",
+    }
+end
+
+local v20 = GRP_Travel_Travel_Portal
+local addDropdown = v20.AddDropdown
+local tbl4 = {Text = "Select Portal"}
+local v21 = Location_Portal
+local values = v21 or {}
+tbl4.Values = values
+tbl4.Default = 1
+
+tbl4.Callback = function(islandPt)
+    _G.Island_PT = islandPt
+end
+
+addDropdown(v20, "Select_Portal", tbl4)
+
+GRP_Travel_Travel_Portal:AddButton({
+    Text = "Teleport Portal",
+    Func = function()
+        if _G.Island_PT then
+            pcall(function()
+                replicated.Remotes.CommF_:InvokeServer("requestEntrance", _G.Island_PT)
+            end)
+        end
+    end,
+})
+
+local npc = tbl.Travel:AddLeftGroupbox("NPC")
+GRP_Travel_Travel_NPCs = npc
+
+for k, child in pairs(replicated.NPCs:GetChildren()) do
+    table.insert(NPCList, child.Name)
+end
+
+GRP_Travel_Travel_NPCs:AddDropdown("Select_NPCs", {
+    Text = "Select NPC",
+    Values = NPCList,
+    Default = 1,
+    Callback = function(selectNPC)
+        _G.SelectNPC = selectNPC
+        NPClist = selectNPC
+    end,
+})
+
+GRP_Travel_Travel_NPCs:AddToggle("Auto_Tween_to_NPC", {
+    Text = "Tween to NPC",
+    Default = false,
+    Callback = function(tpNpc)
+        _G.TPNpc = tpNpc
+        _G.TPNpc_Toggle = tpNpc
+
+        if tpNpc then
+            spawn(function()
+                while _G.TPNpc_Toggle do
+                    local v22 = wait
+                    local v23 = Sec
+                    local n3 = v23 or 0.1
+                    v22(n3)
+
+                    pcall(function()
+                        for k, child in pairs(replicated.NPCs:GetChildren()) do
+                            local name = child.Name
+                            local selectNPC = _G.SelectNPC
+                            local v24 = selectNPC or NPClist
+
+                            if name == v24 and child:FindFirstChild("HumanoidRootPart") then
+                                _tp(child.HumanoidRootPart.CFrame)
+                            end
+                        end
+                    end)
+                end
+            end)
+        end
+    end,
+})
+
+local Shop = tbl.Shop:AddLeftGroupbox("Shop")
+GRP_Shop_Shop_Options = Shop
+
+GRP_Shop_Shop_Options:AddButton({
+    Text = "Buy Buso",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyHaki", "Buso")
+    end,
+})
+
+GRP_Shop_Shop_Options:AddButton({
+    Text = "Buy Geppo",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyHaki", "Geppo")
+    end,
+})
+
+GRP_Shop_Shop_Options:AddButton({
+    Text = "Buy Soru",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyHaki", "Soru")
+    end,
+})
+
+GRP_Shop_Shop_Options:AddButton({
+    Text = "Buy Ken",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("KenTalk", "Buy")
+    end,
+})
+
+local v22 = tbl.Shop:AddLeftGroupbox("Fighting Style")
+GRP_Shop_Fighting_Style = v22
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy Black Leg",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyBlackLeg")
+    end,
+})
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy Electro",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyElectro")
+    end,
+})
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy Fishman Karate",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyFishmanKarate")
+    end,
+})
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy DragonClaw",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BlackbeardReward", "DragonClaw", "2")
+    end,
+})
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy Superhuman",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuySuperhuman")
+    end,
+})
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy Death Step",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyDeathStep")
+    end,
+})
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy Sharkman Karate",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuySharkmanKarate")
+    end,
+})
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy ElectricClaw",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyElectricClaw")
+    end,
+})
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy DragonTalon",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyDragonTalon")
+    end,
+})
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy Godhuman",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyGodhuman")
+    end,
+})
+
+GRP_Shop_Fighting_Style:AddButton({
+    Text = "Buy SanguineArt",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuySanguineArt")
+    end,
+})
+
+local Accessories = tbl.Shop:AddLeftGroupbox("Accessories")
+GRP_Shop_Accessory = Accessories
+
+GRP_Shop_Accessory:AddButton({
+    Text = "Buy Tomoe Ring",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Tomoe Ring")
+    end,
+})
+
+GRP_Shop_Accessory:AddButton({
+    Text = "Buy Black Cape",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Black Cape")
+    end,
+})
+
+GRP_Shop_Accessory:AddButton({
+    Text = "Buy Swordsman Hat",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Swordsman Hat")
+    end,
+})
+
+GRP_Shop_Accessory:AddButton({
+    Text = "Buy Bizarre Rifle",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("Ectoplasm", "Buy", 1)
+    end,
+})
+
+GRP_Shop_Accessory:AddButton({
+    Text = "Buy Ghoul Mask",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("Ectoplasm", "Buy", 2)
+    end,
+})
+
+local Weapon = tbl.Shop:AddLeftGroupbox("Weapon")
+GRP_Shop_Weapon_World1 = Weapon
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Cutlass",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Cutlass")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Katana",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Katana")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Iron Mace",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Iron Mace")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Duel Katana",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Duel Katana")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Triple Katana",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Triple Katana")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Pipe",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Pipe")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Dual-Headed Blade",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Dual-Headed Blade")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Bisento",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Bisento")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Soul Cane",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Soul Cane")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Slingshot",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Slingshot")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Musket",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Musket")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Dual Flintlock",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Dual Flintlock")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Flintlock",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Flintlock")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Refined Flintlock",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Refined Flintlock")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Cannon",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BuyItem", "Cannon")
+    end,
+})
+
+GRP_Shop_Weapon_World1:AddButton({
+    Text = "Buy Kabucha",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BlackbeardReward", "Slingshot", "2")
+    end,
+})
+
+local Fragment = tbl.Shop:AddLeftGroupbox("Fragment")
+GRP_Shop_Fragments_shop = Fragment
+
+GRP_Shop_Fragments_shop:AddButton({
+    Text = "Buy Refund Stats",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BlackbeardReward", "Refund", "2")
+    end,
+})
+
+GRP_Shop_Fragments_shop:AddButton({
+    Text = "Buy Reroll Race",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("BlackbeardReward", "Reroll", "2")
+    end,
+})
+
+GRP_Shop_Fragments_shop:AddButton({
+    Text = "Buy Ghoul Race",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("Ectoplasm", " Change", 4)
+    end,
+})
+
+GRP_Shop_Fragments_shop:AddButton({
+    Text = "Buy Cyborg Race (2.5k)",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("CyborgTrainer", " Buy")
+    end,
+})
+
+GRP_Shop_Fragments_shop:AddButton({
+    Text = "Buy Draco Race",
+    Func = function()
+        task.spawn(function()
+            _tp(CFrame.new(5814.42724609375, 1208.3267822265625, 884.5785522460938))
+            local vector = Vector3.new(5814.42724609375, 1208.3267822265625, 884.5785522460938)
+
+            repeat
+                task.wait()
+            until plr.Character and plr.Character.HumanoidRootPart and (plr.Character.HumanoidRootPart.Position - vector).Magnitude < 1
+
+            replicated.Modules.Net:FindFirstChild("RF/InteractDragonQuest"):InvokeServer(unpack({{NPC = "Dragon Wizard", Command = "DragonRace"}}))
+        end)
+    end,
+})
+
+local Server = tbl.Misc:AddLeftGroupbox("Server")
+GRP_Misc_Server_Function = Server
+
+GRP_Misc_Server_Function:AddButton({
+    Text = "Redeem All Codes",
+    Func = function()
+        local tbl5 = {
+            "LIGHTNINGABUSE",
+            "1LOSTADMIN",
+            "ADMINFIGHT",
+            "GIFTING_HOURS",
+            "NOMOREHACK",
+            "BANEXPLOIT",
+            "WildDares",
+            "BossBuild",
+            "GetPranked",
+            "EARN_FRUITS",
+            "SUB2GAMERROBOT_RESET1",
+            "KITT_RESET",
+            "Bignews",
+            "CHANDLER",
+            "Fudd10",
+            "fudd10_v2",
+            "Sub2UncleKizaru",
+            "FIGHT4FRUIT",
+            "kittgaming",
+            "TRIPLEABUSE",
+            "Sub2CaptainMaui",
+            "Sub2Fer999",
+            "Enyu_is_Pro",
+            "Magicbus",
+            "JCWK",
+            "Starcodeheo",
+            "Bluxxy",
+            "SUB2GAMERROBOT_EXP1",
+            "Sub2NoobMaster123",
+            "Sub2Daigrock",
+            "Axiore",
+            "TantaiGaming",
+            "StrawHatMaine",
+            "Sub2OfficialNoobie",
+            "TheGreatAce",
+            "JULYUPDATE_RESET",
+            "ADMINHACKED",
+            "SEATROLLING",
+            "24NOADMIN",
+            "ADMIN_TROLL",
+            "NEWTROLL",
+            "SECRET_ADMIN",
+            "staffbattle",
+            "NOEXPLOIT",
+            "NOOB2ADMIN",
+            "CODESLIDE",
+            "fruitconcepts",
+            "krazydares",
+        }
+
+        local ReplicatedStorage = game:GetService("ReplicatedStorage")
+        local remotes = ReplicatedStorage:WaitForChild("Remotes")
+        local redeem = remotes:FindFirstChild("Redeem")
+        if not redeem then
+            return
+        end
+
+        for i, v23 in ipairs(tbl5) do
+            task.wait(0)
+
+            pcall(function()
+                if redeem.InvokeServer then
+                    redeem:InvokeServer(v23)
+                else
+                    redeem:FireServer(v23)
+                end
+            end)
+        end
+    end,
+})
+
+GRP_Misc_Server_Function:AddButton({
+    Text = "Rejoin Server",
+    Func = function()
+        game:GetService("TeleportService"):Teleport(game.PlaceId, game.Players.LocalPlayer)
+    end,
+})
+
+GRP_Misc_Server_Function:AddButton({
+    Text = "Hop Server",
+    Func = function()
+        task.spawn(function()
+            local HttpService = game:GetService("HttpService")
+            local TeleportService = game:GetService("TeleportService")
+            local placeId = game.PlaceId
+            local Players2 = game:GetService("Players")
+
+            local ok, result = pcall(function()
+                local response = game:HttpGet("https://games.roblox.com/v1/games/" .. placeId .. "/servers/Public?sortOrder=Asc&limit=100")
+                return HttpService:JSONDecode(response).data
+            end)
+
+            if ok and result then
+                local id = nil
+
+                for k, v23 in pairs(result) do
+                    if v23.playing < v23.maxPlayers then
+                        id = v23.id
+                    end
+                end
+
+                if id then
+                    pcall(function()
+                        TeleportService:TeleportToPlaceInstance(placeId, id, Players2.LocalPlayer)
+                    end)
+                end
+            end
+        end)
+    end,
+})
+
+GRP_Misc_Server_Function:AddButton({
+    Text = "Hop to Lowest Players",
+    Func = function()
+        local HttpService = game:GetService("HttpService")
+        local TeleportService = game:GetService("TeleportService")
+        local placeId = game.PlaceId
+        local str = "https://games.roblox.com/v1/games/" .. placeId .. "/servers/Public?sortOrder=Asc&limit=100"
+
+        local function fn6(arg)
+            local v23 = game
+            local httpGet = v23.HttpGet
+            local str2 = arg and "&cursor=" .. arg or ""
+            local v24 = httpGet(v23, str .. str2)
+            return HttpService:JSONDecode(v24)
+        end
+
+        local nextPageCursor = nil
+        local v23, v24
+
+        repeat
+            v23 = fn6(nextPageCursor)
+            v24 = v23.data[1]
+            nextPageCursor = v23.nextPageCursor
+        until v24
+
+        TeleportService:TeleportToPlaceInstance(placeId, v24.id, plr)
+    end,
+})
+
+GRP_Misc_Server_Function:AddButton({
+    Text = "Hop to Lowest Pings Server",
+    Func = function()
+        local HttpService = game:GetService("HttpService")
+        local TeleportService = game:GetService("TeleportService")
+        local Stats2 = game:GetService("Stats")
+        local placeId = game.PlaceId
+
+        local v23 = (function(arg, arg2)
+            local str = string.format("https://games.roblox.com/v1/games/%d/servers/Public?limit=%d", arg, arg2)
+
+            local ok, result = pcall(function()
+                return HttpService:JSONDecode(game:HttpGet(str))
+            end)
+
+            if ok and result and result.data then
+                return result.data
+            end
+            return nil
+        end)(placeId, 100)
+
+        if not v23 then
+            return
+        end
+        local v24 = v23[1]
+
+        for k, v25 in pairs(v23) do
+            if v25.ping < v24.ping and v25.playing < v25.maxPlayers then
+                v24 = v25
+            end
+        end
+
+        local valueString = Stats2.Network.ServerStatsItem["Data Ping"]:GetValueString()
+
+        if tonumber(valueString:match("(%d+)")) >= 100 then
+            TeleportService:TeleportToPlaceInstance(placeId, v24.id)
+        end
+    end,
+})
+
+GRP_Misc_Server_Function:AddInput("Input_Job_Id", {
+    Text = "Input Job Id",
+    Default = "",
+    Placeholder = "Job ID",
+    Callback = function(rechat)
+        _G.Rechat = rechat
+    end,
+})
+
+GRP_Misc_Server_Function:AddButton({
+    Text = "Teleport [Job ID]",
+    Func = function()
+        if _G.Rechat and _G.Rechat ~= "" then
+            game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, _G.Rechat, plr)
+        end
+    end,
+})
+
+GRP_Misc_Server_Function:AddButton({
+    Text = "Copy JobID",
+    Func = function()
+        setclipboard(tostring(game.JobId))
+    end,
+})
+
+local gui = tbl.Misc:AddLeftGroupbox("GUI")
+GRP_Misc_Player_Gui_Others = gui
+
+GRP_Misc_Player_Gui_Others:AddButton({
+    Text = "Open Awakenings Expert",
+    Func = function()
+        if plr and plr.PlayerGui and plr.PlayerGui.Main and plr.PlayerGui.Main:FindFirstChild("AwakeningToggler") then
+            plr.PlayerGui.Main.AwakeningToggler.Visible = true
+        end
+    end,
+})
+
+GRP_Misc_Player_Gui_Others:AddButton({
+    Text = "Open Title Selection",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("getTitles", true)
+
+        if plr and plr.PlayerGui and plr.PlayerGui.Main and plr.PlayerGui.Main:FindFirstChild("Titles") then
+            plr.PlayerGui.Main.Titles.Visible = true
+        end
+    end,
+})
+
+local Disable_Chat_GUI = GRP_Misc_Player_Gui_Others:AddToggle("Disable_Chat_GUI", {
+    Text = "Disable Chat GUI",
+    Default = false,
+    Callback = function(rechat)
+        _G.Rechat = rechat
+        local StarterGui = game:GetService("StarterGui")
+
+        if _G.Rechat == true then
+            StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
+        else
+            StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, true)
+        end
+    end,
+})
+
+DisbleChat = Disable_Chat_GUI
+
+local Disable_Leader_Board_GUI = GRP_Misc_Player_Gui_Others:AddToggle("Disable_Leader_Board_GUI", {
+    Text = "Disable Leader Board GUI",
+    Default = false,
+    Callback = function(arg)
+        ReLeader = arg
+        local StarterGui = game:GetService("StarterGui")
+
+        if ReLeader == true then
+            StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+        else
+            StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
+        end
+    end,
+})
+
+DisbleLeaderB = Disable_Leader_Board_GUI
+local v23 = tbl.Misc:AddLeftGroupbox("Boost FPS")
+GRP_Misc_Graphics_Haki_Stats = v23
+
+local Turn_on_RTX_Mode = GRP_Misc_Graphics_Haki_Stats:AddToggle("Turn_on_RTX_Mode", {
+    Text = "Turn on RTX Mode",
+    Default = false,
+    Callback = function(rtxMode)
+        _G.RTXMode = rtxMode
+        local lighting = game.Lighting
+
+        for k, child in pairs(lighting:GetChildren()) do
+            if child.Name == "RTXColorCorrection" or child.Name == "RTXTint" then
+                child:Destroy()
+            end
+        end
+
+        if _G.RTXMode then
+            local colorCorrectionEffect = Instance.new("ColorCorrectionEffect", lighting)
+            colorCorrectionEffect.Name = "RTXColorCorrection"
+            local colorCorrectionEffect2 = Instance.new("ColorCorrectionEffect", lighting)
+            colorCorrectionEffect2.Name = "RTXTint"
+            OldAmbient = lighting.Ambient
+            OldBrightness = lighting.Brightness
+            OldColorShift_Top = lighting.ColorShift_Top
+            colorCorrectionEffect.Brightness = 0.176
+            colorCorrectionEffect.Contrast = 0.39
+            colorCorrectionEffect.TintColor = Color3.fromRGB(217, 145, 57)
+            colorCorrectionEffect2.TintColor = Color3.fromRGB(217, 145, 57)
+            lighting.FogEnd = 999
+
+            spawn(function()
+                while _G.RTXMode do
+                    wait()
+                    lighting.Ambient = Color3.fromRGB(33, 33, 33)
+                    lighting.Brightness = 0.3
+                    if not _G.RTXMode then
+                        break
+                    end
+
+                    if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") and not plr.Character.HumanoidRootPart:FindFirstChild("RTXPointLight") then
+                        local pointLight = Instance.new("PointLight")
+                        pointLight.Name = "RTXPointLight"
+                        pointLight.Parent = plr.Character.HumanoidRootPart
+                        pointLight.Range = 15
+                        pointLight.Color = Color3.fromRGB(217, 145, 57)
+                    end
+                end
+            end)
+        else
+            pcall(function()
+                if OldAmbient then
+                    lighting.Ambient = OldAmbient
+                end
+
+                if OldBrightness then
+                    lighting.Brightness = OldBrightness
+                end
+
+                if OldColorShift_Top then
+                    lighting.ColorShift_Top = OldColorShift_Top
+                end
+
+                lighting.FogEnd = 2500
+            end)
+
+            for k, child in pairs(lighting:GetChildren()) do
+                if child.Name == "RTXColorCorrection" or child.Name == "RTXTint" then
+                    child:Destroy()
+                end
+            end
+
+            if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                local rtxPointLight = plr.Character.HumanoidRootPart:FindFirstChild("RTXPointLight")
+
+                if rtxPointLight then
+                    rtxPointLight:Destroy()
+                end
+            end
+        end
+    end,
+})
+
+rtxM = Turn_on_RTX_Mode
+
+GRP_Misc_Graphics_Haki_Stats:AddButton({
+    Text = "Turn on Fast Mode",
+    Func = function()
+        local v24 = next
+        local descendants, v25 = workspace:GetDescendants()
+
+        for k, v26 in v24, descendants, v25 do
+            if table.find(Past, v26.ClassName) then
+                v26.Material = "Plastic"
+            end
+        end
+    end,
+})
+
+GRP_Misc_Graphics_Haki_Stats:AddButton({
+    Text = "Turn on Low CPU",
+    Func = function()
+        if LowCpu then
+            LowCpu()
+        end
+    end,
+})
+
+GRP_Misc_Graphics_Haki_Stats:AddButton({
+    Text = "Remove Sky Fog",
+    Func = function()
+        for k, child in pairs(game.Lighting:GetChildren()) do
+            if child.Name == "Sky" or child.Name == "LightingLayers" or child.Name == "SeaTerrorCC" or child.Name == "FantasySky" then
+                child:Destroy()
+            end
+        end
+    end,
+})
+
+local Other = tbl.Misc:AddLeftGroupbox("Other")
+GRP_Misc_Configure_God = Other
+
+GRP_Misc_Configure_God:AddButton({
+    Text = "Rain Fruits (Client)",
+    Func = function()
+        if replicated:FindFirstChild("Assets") and replicated.Assets:FindFirstChild("Models") then
+            local children = replicated.Assets.Models:GetChildren()
+
+            for k, child in pairs(children) do
+                if child:IsA("Model") and child.Name ~= "IceSpikes4" then
+                    local clone = child:Clone()
+                    clone.Parent = workspace
+
+                    if clone:FindFirstChild("Float") then
+                        clone.Float:Destroy()
+                    end
+
+                    if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                        clone:SetPrimaryPartCFrame(CFrame.new(plr.Character.HumanoidRootPart.Position + Vector3.new(math.random(-50, 50), 100, math.random(-50, 50))))
+                    end
+                end
+            end
+        end
+    end,
+})
+
+local Turn_on_Full_Bright = GRP_Misc_Configure_God:AddToggle("Turn_on_Full_Bright", {
+    Text = "Turn on Full Bright",
+    Default = false,
+    Callback = function(selectDN)
+        _G.SelectDN = selectDN
+
+        if selectDN then
+            Lighting.Ambient = Color3.new(1, 1, 1)
+            Lighting.ColorShift_Bottom = Color3.new(1, 1, 1)
+            Lighting.ColorShift_Top = Color3.new(1, 1, 1)
+        else
+            Lighting.Ambient = Color3.new(0, 0, 0)
+            Lighting.ColorShift_Bottom = Color3.new(0, 0, 0)
+            Lighting.ColorShift_Top = Color3.new(0, 0, 0)
+        end
+    end,
+})
+
+briggt1 = Turn_on_Full_Bright
+
+GRP_Misc_Configure_God:AddButton({
+    Text = "Turn on increase Boats",
+    Func = function()
+        local v24, v25, v26 = pairs(workspace.Boats:GetChildren())
+        local v27 = v26
+        local v28 = v24
+        local v29 = v25
+
+        while true do
+            local v30, v31 = v28(v29, v27)
+            if v30 == nil then
+                break
+            end
+            v27 = v30
+
+            if tostring(v31.Owner.Value) == tostring(plr.Name) then
+                for k, descendant in pairs(v31:GetDescendants()) do
+                    if descendant:IsA("VehicleSeat") then
+                        descendant.MaxSpeed = 350
+                        descendant.Torque = 0.2
+                        descendant.TurnSpeed = 5
+                        descendant.HeadsUpDisplay = true
+                    end
+                end
+
+                v27 = v30
+            end
+        end
+    end,
+})
+
+GRP_Misc_Configure_God:AddButton({
+    Text = "Set Pirate Team",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("SetTeam", "Pirates")
+    end,
+})
+
+GRP_Misc_Configure_God:AddButton({
+    Text = "Set Marine Team",
+    Func = function()
+        replicated.Remotes.CommF_:InvokeServer("SetTeam", "Marines")
+    end,
+})
+
+local Unlock_All_Portals = GRP_Misc_Configure_God:AddToggle("Unlock_All_Portals", {
+    Text = "Unlock All Portals",
+    Default = false,
+    Callback = function(portalUnLock)
+        _G.PortalUnLock = portalUnLock
+    end,
+})
+
+UnPortal = Unlock_All_Portals
+
+HakiSt = {
+    "State 0",
+    "State 1",
+    "State 2",
+    "State 3",
+    "State 4",
+    "State 5",
+}
+
+local Select_Haki_States = GRP_Misc_Configure_God:AddDropdown("Select_Haki_States", {
+    Text = "Select Haki States",
+    Values = HakiSt,
+    Default = 1,
+    Callback = function(selectStateHaki)
+        _G.SelectStateHaki = selectStateHaki
+    end,
+})
+
+HakiStat = Select_Haki_States
+
+GRP_Misc_Configure_God:AddButton({
+    Text = "ChangeBusoStage",
+    Func = function()
+        local v24 = ({
+            ["State 0"] = 0,
+            ["State 1"] = 1,
+            ["State 2"] = 2,
+            ["State 3"] = 3,
+            ["State 4"] = 4,
+            ["State 5"] = 5,
+        })[_G.SelectStateHaki]
+
+        local n3 = v24 or 0
+        replicated.Remotes.CommF_:InvokeServer("ChangeBusoStage", n3)
+    end,
+})
+
+local Select_Time = GRP_Misc_Configure_God:AddDropdown("Select_Time", {
+    Text = "Select Time",
+    Values = {"Day", "Night"},
+    Default = 1,
+    Callback = function(selectDN)
+        _G.SelectDN = selectDN
+    end,
+})
+
+DayN = Select_Time
+
+local Turn_on_Time = GRP_Misc_Configure_God:AddToggle("Turn_on_Time", {
+    Text = "Turn on Time",
+    Default = false,
+    Callback = function(daylightN)
+        _G.daylightN = daylightN
+    end,
+})
+
+dayornight = Turn_on_Time
+
+local Turn_on_Walk_on_Water = GRP_Misc_Configure_God:AddToggle("Turn_on_Walk_on_Water", {
+    Text = "Turn on Walk on Water",
+    Default = false,
+    Callback = function(walkWaterPart)
+        _G.WalkWater_Part = walkWaterPart
+
+        pcall(function()
+            if _G.WalkWater_Part then
+                game:GetService("Workspace").Map["WaterBase-Plane"].Size = Vector3.new(1000, 112, 1000)
+            else
+                game:GetService("Workspace").Map["WaterBase-Plane"].Size = Vector3.new(1000, 80, 1000)
+            end
+        end)
+    end,
+})
+
+walkWater = Turn_on_Walk_on_Water
+
+local Turn_on_Ice_Walk = GRP_Misc_Configure_God:AddToggle("Turn_on_Ice_Walk", {
+    Text = "Turn on Ice Walk",
+    Default = false,
+    Callback = function(walkWater_)
+        _G.WalkWater = walkWater_
+    end,
+})
+
+iceWalk = Turn_on_Ice_Walk
+
+lib:Notify({
+    Title = "Banana Hub",
+    Description = "Banana Hub comeback",
+    Icon = "rbxassetid://5009915795",
+    Duration = 5,
+})
